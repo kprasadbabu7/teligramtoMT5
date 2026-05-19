@@ -1,0 +1,54 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.Python
+*.egg-info/
+dist/
+build/
+
+# Virtual environment
+backend/venv/
+venv/
+.venv/
+
+# Environment variables (NEVER commit these)
+.env
+*.env
+.env.*
+
+# Telegram session files (contain auth tokens)
+*.session
+*.session-journal
+
+# Logs
+*.log
+backend_test.log
+backend_test_err.log
+
+# Node
+frontend/node_modules/
+node_modules/
+
+# Frontend build output
+frontend/dist/
+frontend/build/
+
+# IDE
+.vscode/
+.idea/
+*.suo
+*.user
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# MongoDB
+*.db
+*.sqlite3
+
+# Claude internal
+.claude/
