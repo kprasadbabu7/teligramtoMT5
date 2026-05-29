@@ -104,13 +104,26 @@ async def create_channel(body: ChannelCreate, user: User = Depends(require_subsc
     return _to_out(ch)
 
 
-@router.patch("/{channel_id}", response_model=ChannelOut)
-async def update_channel(channel_id: str, body: ChannelCreate, user: User = Depends(require_subscription)):
-    ch = await Channel.get(channel_id)
+def _get_oid(channel_id: str):
+    try:
+        return PydanticObjectId(channel_id)
+    except Exception:
+        raise HTTPException(status_code=400, detail="Invalid channel ID")
+
+
+async def _get_channel(channel_id: str, user: User) -> "Channel":
+    oid = _get_oid(channel_id)
+    ch = await Channel.get(oid)
     if not ch:
         raise HTTPException(status_code=404, detail="Channel not found")
     if not user.is_admin and ch.user_id != user.id:
         raise HTTPException(status_code=403, detail="Not your channel")
+    return ch
+
+
+@router.patch("/{channel_id}", response_model=ChannelOut)
+async def update_channel(channel_id: str, body: ChannelCreate, user: User = Depends(require_subscription)):
+    ch = await _get_channel(channel_id, user)
     for k, v in body.model_dump().items():
         setattr(ch, k, v)
     await ch.save()
@@ -119,22 +132,14 @@ async def update_channel(channel_id: str, body: ChannelCreate, user: User = Depe
 
 @router.delete("/{channel_id}")
 async def delete_channel(channel_id: str, user: User = Depends(require_subscription)):
-    ch = await Channel.get(channel_id)
-    if not ch:
-        raise HTTPException(status_code=404, detail="Channel not found")
-    if not user.is_admin and ch.user_id != user.id:
-        raise HTTPException(status_code=403, detail="Not your channel")
+    ch = await _get_channel(channel_id, user)
     await ch.delete()
     return {"ok": True}
 
 
 @router.post("/{channel_id}/toggle")
 async def toggle_channel(channel_id: str, user: User = Depends(require_subscription)):
-    ch = await Channel.get(channel_id)
-    if not ch:
-        raise HTTPException(status_code=404, detail="Channel not found")
-    if not user.is_admin and ch.user_id != user.id:
-        raise HTTPException(status_code=403, detail="Not your channel")
+    ch = await _get_channel(channel_id, user)
     ch.is_active = not ch.is_active
     await ch.save()
 

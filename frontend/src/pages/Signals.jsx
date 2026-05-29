@@ -133,7 +133,7 @@ export default function Signals() {
 
       {/* Filter tabs */}
       <div className="flex gap-2">
-        {['all', 'pending', 'executed', 'failed', 'skipped'].map(f => (
+        {['all', 'pending', 'needs_sl', 'executed', 'failed', 'skipped'].map(f => (
           <button
             key={f}
             onClick={() => setFilter(f)}

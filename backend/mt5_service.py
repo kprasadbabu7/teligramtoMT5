@@ -23,12 +23,16 @@ class MT5Service:
         self.connected = False
         self.account_info = {}
 
-    def connect(self) -> bool:
+    def connect(self, login: int = None, password: str = None, server: str = None) -> bool:
+        _login = login if login is not None else (settings.MT5_LOGIN or 0)
+        _password = password if password is not None else settings.MT5_PASSWORD
+        _server = server if server is not None else settings.MT5_SERVER
+
         if not MT5_AVAILABLE:
             logger.warning("MT5 not available, demo mode active")
             self.connected = True
             self.account_info = {
-                "login": 12345678, "server": "Demo-Server",
+                "login": _login or 12345678, "server": _server or "Demo-Server",
                 "balance": 10000.0, "equity": 10000.0,
                 "margin": 0.0, "free_margin": 10000.0,
                 "profit": 0.0, "currency": "USD", "leverage": 100,
@@ -37,9 +41,9 @@ class MT5Service:
             return True
 
         if not mt5.initialize(
-            login=settings.MT5_LOGIN or 0,
-            password=settings.MT5_PASSWORD,
-            server=settings.MT5_SERVER,
+            login=_login,
+            password=_password,
+            server=_server,
         ):
             logger.error(f"MT5 initialize failed: {mt5.last_error()}")
             return False

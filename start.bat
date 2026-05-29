@@ -1,60 +1,45 @@
 @echo off
-echo ============================================
-echo   TG-MT5 Signal Copier - Starting...
-echo ============================================
+title TG-MT5 Copier
+echo ================================================
+echo   TG-MT5 Signal Copier
+echo ================================================
 
-:: Check Python
-python --version >nul 2>&1
-if errorlevel 1 (
-    echo ERROR: Python not found. Install Python 3.11+ first.
-    pause
-    exit /b 1
-)
-
-:: Check Node
-node --version >nul 2>&1
-if errorlevel 1 (
-    echo ERROR: Node.js not found. Install Node.js 18+ first.
-    pause
-    exit /b 1
-)
-
-:: Setup backend
-cd backend
-if not exist ".env" (
-    echo Creating .env from example...
-    copy .env.example .env
-    echo IMPORTANT: Edit backend\.env with your Telegram and MT5 credentials!
-    notepad .env
-)
-
-if not exist "venv" (
-    echo Creating Python virtual environment...
-    python -m venv venv
-)
-
-call venv\Scripts\activate
-echo Installing Python dependencies...
+echo [1/3] Installing Python dependencies...
+cd /d "%~dp0backend"
 pip install -r requirements.txt -q
 
-echo Starting backend (port 8000)...
-start "TG-MT5 Backend" cmd /k "cd /d %~dp0backend && venv\Scripts\activate && python main.py"
+echo [2/3] Building frontend...
+cd /d "%~dp0frontend"
+call npm install --silent 2>nul
+call npm run build
 
-:: Setup frontend
-cd ..\frontend
-if not exist "node_modules" (
-    echo Installing frontend dependencies...
-    npm install
+echo [3/3] Starting server...
+cd /d "%~dp0backend"
+start "TG-MT5 Server" python -m uvicorn main:app --host 0.0.0.0 --port 8001
+
+:: Wait for server to be ready
+timeout /t 4 /nobreak >nul
+
+:: Start tunnel if cloudflared.exe exists
+if exist "%~dp0cloudflared.exe" (
+    echo.
+    echo ================================================
+    echo   Starting Cloudflare Tunnel...
+    echo   Your public URL will appear below.
+    echo   Share that URL - visitors see the dashboard.
+    echo   They cannot see your files or code.
+    echo ================================================
+    echo.
+    "%~dp0cloudflared.exe" tunnel --url http://localhost:8001
+) else (
+    echo.
+    echo ================================================
+    echo   Local:  http://localhost:8001
+    echo.
+    echo   To get a public URL, download cloudflared.exe
+    echo   from github.com/cloudflare/cloudflared/releases
+    echo   and place it in this folder, then restart.
+    echo ================================================
+    echo.
+    pause
 )
-
-echo Starting frontend (port 5173)...
-start "TG-MT5 Frontend" cmd /k "cd /d %~dp0frontend && npm run dev"
-
-echo.
-echo ============================================
-echo   Backend:  http://localhost:8000
-echo   Frontend: http://localhost:5173
-echo   API Docs: http://localhost:8000/docs
-echo ============================================
-timeout /t 3
-start http://localhost:5173

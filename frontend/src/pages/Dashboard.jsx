@@ -30,7 +30,11 @@ export default function Dashboard() {
   const [startDate, setStartDate] = useState('')
   const [endDate, setEndDate] = useState('')
 
-  const { data: stats } = useQuery({ queryKey: ['trade-stats'], queryFn: getTradeStats, refetchInterval: 10000 })
+  const { data: stats } = useQuery({
+    queryKey: ['trade-stats', startDate, endDate],
+    queryFn: () => getTradeStats({ from_date: startDate || null, to_date: endDate || null }),
+    refetchInterval: 10000,
+  })
   const { data: account } = useQuery({ queryKey: ['mt5-account'], queryFn: getMT5Account, refetchInterval: 10000 })
   const { data: channels = [] } = useQuery({ queryKey: ['channels'], queryFn: getChannels })
   const { data: signals = [] } = useQuery({
@@ -94,18 +98,26 @@ export default function Dashboard() {
       )}
 
       {/* Stats */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <StatCard icon={DollarSign} label="Balance" value={`$${account?.balance?.toFixed(2) || '–'}`}
-          sub={`Equity: $${account?.equity?.toFixed(2) || '–'}`} color="brand" />
-        <StatCard icon={TrendingUp} label="Realized P&L"
-          value={`${(stats?.total_profit || 0) >= 0 ? '+' : ''}$${stats?.total_profit?.toFixed(2) || '0.00'}`}
-          sub={`Float: ${(stats?.floating_profit || 0) >= 0 ? '+' : ''}$${stats?.floating_profit?.toFixed(2) || '0.00'}`}
-          color={(stats?.total_profit || 0) >= 0 ? 'green' : 'red'} />
-        <StatCard icon={Target} label="Win Rate" value={`${stats?.win_rate || 0}%`}
-          sub={`${stats?.wins || 0}W / ${stats?.losses || 0}L`} color="green" />
-        <StatCard icon={Activity} label="Open Trades" value={stats?.open_trades || 0}
-          sub={`${positions.length} live positions`} color="amber" />
-      </div>
+      {(() => {
+        const rangeLabel = startDate || endDate
+          ? `${startDate || '…'} → ${endDate || 'today'}`
+          : 'Last 24h'
+        return (
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <StatCard icon={DollarSign} label="Balance" value={`$${account?.balance?.toFixed(2) || '–'}`}
+              sub={`Equity: $${account?.equity?.toFixed(2) || '–'}`} color="brand" />
+            <StatCard icon={TrendingUp} label={`Realized P&L`}
+              value={`${(stats?.total_profit || 0) >= 0 ? '+' : ''}$${stats?.total_profit?.toFixed(2) || '0.00'}`}
+              sub={`Float: ${(stats?.floating_profit || 0) >= 0 ? '+' : ''}$${stats?.floating_profit?.toFixed(2) || '0.00'} · ${rangeLabel}`}
+              color={(stats?.total_profit || 0) >= 0 ? 'green' : 'red'} />
+            <StatCard icon={Target} label="Win Rate"
+              value={`${stats?.win_rate || 0}%`}
+              sub={`${stats?.wins || 0}W / ${stats?.losses || 0}L · ${rangeLabel}`} color="green" />
+            <StatCard icon={Activity} label="Open Trades" value={stats?.open_trades || 0}
+              sub={`${positions.length} live positions`} color="amber" />
+          </div>
+        )
+      })()}
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Live Positions */}

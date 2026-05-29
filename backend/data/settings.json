@@ -1,0 +1,17 @@
+{
+  "mt5": {
+    "login": 101403472,
+    "password": "Prasad@123",
+    "server": "XMGlobal-MT5 5"
+  },
+  "telegram": {
+    "api_id": 30082174,
+    "api_hash": "b3fa001cd438b7a40663dbfe42b94d0e",
+    "phone": "+919066322116"
+  },
+  "app": {
+    "default_lot_size": 0.01,
+    "magic_number": 20240101,
+    "max_lot_size": 10.0
+  }
+}

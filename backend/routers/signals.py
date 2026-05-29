@@ -117,7 +117,14 @@ async def manual_signal(body: ManualSignalIn, user: User = Depends(require_subsc
 
     if body.auto_execute and parsed.parsed_ok:
         result = await execute_signal(str(signal.id))
-        await ws_manager.broadcast("signal_executed", {"id": str(signal.id), **result})
+        if result.get("needs_sl"):
+            await ws_manager.broadcast("signal_needs_sl", {
+                "id": str(signal.id), "symbol": signal.symbol,
+                "action": signal.action, "entry_price": signal.entry_price,
+                "raw_text": body.raw_text[:120],
+            })
+        else:
+            await ws_manager.broadcast("signal_executed", {"id": str(signal.id), **result})
 
     return {"id": str(signal.id), "parsed": parsed.parsed_ok,
             "symbol": parsed.symbol, "action": parsed.action}
@@ -125,6 +132,36 @@ async def manual_signal(body: ManualSignalIn, user: User = Depends(require_subsc
 
 @router.post("/{signal_id}/execute")
 async def execute_signal_endpoint(signal_id: str, user: User = Depends(require_subscription)):
+    result = await execute_signal(signal_id)
+    await ws_manager.broadcast("signal_executed", {"id": signal_id, **result})
+    return result
+
+
+class SetSLIn(BaseModel):
+    sl_points: float
+
+
+@router.post("/{signal_id}/set-sl")
+async def set_signal_sl(signal_id: str, body: SetSLIn, user: User = Depends(require_subscription)):
+    try:
+        oid = PydanticObjectId(signal_id)
+    except Exception:
+        raise HTTPException(400, "Invalid signal ID")
+
+    signal = await Signal.get(oid)
+    if not signal:
+        raise HTTPException(404, "Signal not found")
+
+    if signal.sl is None:
+        if not signal.entry_price:
+            raise HTTPException(400, "Signal has no entry price to calculate SL from")
+        if signal.action == "BUY":
+            signal.sl = round(signal.entry_price - body.sl_points, 2)
+        else:
+            signal.sl = round(signal.entry_price + body.sl_points, 2)
+        signal.status = "pending"
+        await signal.save()
+
     result = await execute_signal(signal_id)
     await ws_manager.broadcast("signal_executed", {"id": signal_id, **result})
     return result

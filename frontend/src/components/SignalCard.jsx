@@ -11,6 +11,7 @@ function StatusDot({ status }) {
   const colors = {
     executed: 'bg-emerald-400',
     pending: 'bg-amber-400 animate-pulse',
+    needs_sl: 'bg-orange-400 animate-pulse',
     failed: 'bg-rose-400',
     skipped: 'bg-gray-500',
   }
@@ -33,6 +34,14 @@ export default function SignalCard({ signal }) {
         </div>
         <span className="text-xs text-gray-500">{age}</span>
       </div>
+
+      {signal.channel_name && (
+        <div className="mb-2">
+          <span className="text-xs bg-sky-500/15 text-sky-400 px-2 py-0.5 rounded-full font-medium">
+            📡 {signal.channel_name}
+          </span>
+        </div>
+      )}
 
       {signal.parsed_ok && signal.action !== 'CLOSE' && (
         <div className="grid grid-cols-3 gap-2 text-xs mb-3">

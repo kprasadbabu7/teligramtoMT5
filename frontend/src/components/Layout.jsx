@@ -1,27 +1,28 @@
-import { NavLink, Outlet, useNavigate } from 'react-router-dom'
-import { LayoutDashboard, Radio, TrendingUp, Settings, Wifi, WifiOff, ShieldCheck, LogOut } from 'lucide-react'
+import { useState } from 'react'
+import { NavLink, Outlet } from 'react-router-dom'
+import { LayoutDashboard, Radio, TrendingUp, Settings, Wifi, WifiOff, Cable, History } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
 import { getMT5Account, getTelegramStatus } from '../api'
-import { useAuth } from '../contexts/AuthContext'
+import { useWebSocket } from '../hooks/useWebSocket'
+import SLPromptModal from './SLPromptModal'
 
 export default function Layout() {
   const { data: mt5 } = useQuery({ queryKey: ['mt5-account'], queryFn: getMT5Account, refetchInterval: 10000 })
   const { data: tg } = useQuery({ queryKey: ['tg-status'], queryFn: getTelegramStatus, refetchInterval: 10000 })
-  const { user, logout } = useAuth()
-  const navigate = useNavigate()
+  const [slPrompt, setSlPrompt] = useState(null)
+
+  useWebSocket((event, data) => {
+    if (event === 'signal_needs_sl') setSlPrompt(data)
+  })
 
   const NAV = [
     { to: '/', icon: LayoutDashboard, label: 'Dashboard' },
     { to: '/signals', icon: Radio, label: 'Signals' },
     { to: '/trades', icon: TrendingUp, label: 'Trades' },
+    { to: '/connections', icon: Cable, label: 'Connections' },
+    { to: '/history', icon: History, label: 'History' },
     { to: '/settings', icon: Settings, label: 'Settings' },
-    ...(user?.is_admin ? [{ to: '/admin', icon: ShieldCheck, label: 'Admin' }] : []),
   ]
-
-  function handleLogout() {
-    logout()
-    navigate('/login')
-  }
 
   return (
     <div className="flex h-screen overflow-hidden">
@@ -89,17 +90,10 @@ export default function Layout() {
             </div>
           )}
           {/* User info + logout */}
-          {user && (
-            <div className="flex items-center justify-between bg-dark-700 rounded-lg px-3 py-2">
-              <div className="min-w-0">
-                <div className="text-xs font-medium text-white truncate">{user.name}</div>
-                <div className="text-xs text-gray-500 truncate">{user.is_admin ? 'Admin' : 'User'}</div>
-              </div>
-              <button onClick={handleLogout} className="text-gray-400 hover:text-rose-400 transition-colors ml-2 shrink-0" title="Logout">
-                <LogOut size={14} />
-              </button>
-            </div>
-          )}
+          <div className="bg-dark-700 rounded-lg px-3 py-2">
+            <div className="text-xs font-medium text-white">Admin</div>
+            <div className="text-xs text-gray-500">Local mode</div>
+          </div>
         </div>
       </aside>
 
@@ -107,6 +101,8 @@ export default function Layout() {
       <main className="flex-1 overflow-auto">
         <Outlet />
       </main>
+
+      {slPrompt && <SLPromptModal signal={slPrompt} onClose={() => setSlPrompt(null)} />}
     </div>
   )
 }

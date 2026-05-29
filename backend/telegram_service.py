@@ -3,7 +3,6 @@ Telegram client using Telethon — monitors channels and processes signals.
 """
 import asyncio
 import logging
-from datetime import datetime
 from typing import Optional, Callable
 from config import settings
 from signal_parser import parse_signal, is_update_message
@@ -12,11 +11,31 @@ logger = logging.getLogger(__name__)
 
 try:
     from telethon import TelegramClient, events
-    from telethon.tl.types import Channel as TGChannel
+    from telethon.tl.functions.channels import JoinChannelRequest
+    from telethon.errors import UserAlreadyParticipantError, ChannelPrivateError
     TELETHON_AVAILABLE = True
 except ImportError:
     TELETHON_AVAILABLE = False
     logger.warning("Telethon not installed")
+
+
+def _normalize_id(cid: str) -> str:
+    """Strip -100 / - prefix so '3706822719', '-1003706822719', '-3706822719' all match."""
+    s = str(cid).strip()
+    if s.startswith("-100"):
+        return s[4:]
+    if s.startswith("-"):
+        return s[1:]
+    return s
+
+
+def _strip_tg_url(s: str) -> str:
+    """Strip https://t.me/, http://t.me/, t.me/ from a username string."""
+    sl = s.lower()
+    for prefix in ("https://t.me/", "http://t.me/", "t.me/"):
+        if sl.startswith(prefix):
+            return s[len(prefix):]
+    return s
 
 
 class TelegramService:
@@ -26,22 +45,27 @@ class TelegramService:
         self.message_callback: Optional[Callable] = None
         self._monitored_channels: set[str] = set()
 
-    async def start(self, phone: str = None) -> bool:
+    # ── startup ────────────────────────────────────────────────────────────────
+    async def start(self, phone: str = None, api_id: int = None, api_hash: str = None) -> bool:
         if not TELETHON_AVAILABLE:
             logger.warning("Telethon not available — Telegram monitoring disabled")
             return False
 
-        if not settings.TELEGRAM_API_ID or not settings.TELEGRAM_API_HASH or not settings.TELEGRAM_PHONE:
-            logger.error("TELEGRAM_API_ID and TELEGRAM_API_HASH must be set in .env")
+        _api_id = api_id or settings.TELEGRAM_API_ID
+        _api_hash = api_hash or settings.TELEGRAM_API_HASH
+        _phone = phone or settings.TELEGRAM_PHONE
+
+        if not _api_id or not _api_hash or not _phone:
+            logger.error("Telegram credentials not set — add them in Connections page")
             return False
 
         self.client = TelegramClient(
             "session_copier",
-            settings.TELEGRAM_API_ID,
-            settings.TELEGRAM_API_HASH,
+            _api_id,
+            _api_hash,
         )
 
-        await self.client.start(phone=phone or settings.TELEGRAM_PHONE)
+        await self.client.start(phone=_phone)
         me = await self.client.get_me()
         logger.info(f"Telegram connected as: {me.username or me.phone}")
 
@@ -49,45 +73,92 @@ class TelegramService:
         async def handler(event):
             try:
                 chat = await event.get_chat()
-                chat_username = getattr(chat, "username", None) or str(chat.id)
-                chat_id = str(chat.id)
+                chat_username = (getattr(chat, "username", None) or "").lower()
+                chat_id_raw   = str(chat.id)
+                chat_id_norm  = _normalize_id(chat_id_raw)
 
-                if chat_id not in self._monitored_channels and chat_username not in self._monitored_channels:
+                # Build lookup sets (all normalised to lowercase / stripped prefix)
+                # Strip t.me/ URLs so "https://t.me/Chan" matches chat_username "chan"
+                monitored_lower = {_strip_tg_url(c).lower() for c in self._monitored_channels}
+                monitored_norm  = {_normalize_id(c) for c in self._monitored_channels}
+
+                matched = (
+                    chat_id_raw  in monitored_lower or
+                    chat_id_norm in monitored_norm  or
+                    (chat_username and chat_username in monitored_lower)
+                )
+
+                if not matched:
+                    # Log at INFO so the user can see what channels ARE sending messages
+                    logger.info(
+                        f"Unmonitored message — id={chat_id_raw} "
+                        f"username={chat_username or '(none)'} "
+                        f"title={getattr(chat, 'title', '?')!r} — "
+                        f"add this ID/username in Settings if you want to monitor it"
+                    )
                     return
 
-                raw_text = event.raw_text
-                if not raw_text or len(raw_text) < 5:
+                # Accept both plain text and media captions
+                raw_text = (event.raw_text or "").strip()
+                if not raw_text:
+                    raw_text = (getattr(event.message, "message", "") or "").strip()
+                if len(raw_text) < 5:
+                    logger.info(f"Skipped short/empty message from {chat_username or chat_id_raw}")
                     return
 
-                # Skip reply messages — these are thread replies, not new signals
-                if event.message.reply_to is not None:
-                    logger.debug(f"Skipped reply message from {chat_username}")
-                    return
-
-                # Skip "TP hit / SL hit / profit" update announcements
+                # Skip TP-hit / profit update announcements
                 if is_update_message(raw_text):
-                    logger.debug(f"Skipped update message from {chat_username}: {raw_text[:60]}")
+                    logger.info(f"Skipped update msg from {chat_username or chat_id_raw}: {raw_text[:60]}")
                     return
+
+                logger.info(f"Signal received from {chat_username or chat_id_raw}: {raw_text[:80]}")
 
                 parsed = parse_signal(raw_text)
                 channel_info = {
-                    "telegram_id": chat_id,
-                    "username": chat_username,
-                    "name": getattr(chat, "title", chat_username),
+                    "telegram_id": chat_id_raw,
+                    "username":    chat_username,
+                    "name":        getattr(chat, "title", chat_username),
+                    "message_id":  event.message.id,
                 }
 
                 if self.message_callback:
                     await self.message_callback(raw_text, parsed, channel_info)
 
             except Exception as e:
-                logger.error(f"Error handling message: {e}")
+                logger.error(f"Error handling message: {e}", exc_info=True)
 
         self.running = True
         return True
 
+    # ── channel management ─────────────────────────────────────────────────────
     def set_monitored_channels(self, channel_ids: list[str]):
-        self._monitored_channels = set(channel_ids)
-        logger.info(f"Monitoring {len(self._monitored_channels)} Telegram channels")
+        self._monitored_channels = {c for c in channel_ids if c}
+        logger.info(
+            f"Monitoring {len(self._monitored_channels)} channels: "
+            f"{list(self._monitored_channels)}"
+        )
+        # Schedule async join in the background (safe to call even if already joined)
+        if self.client and TELETHON_AVAILABLE:
+            asyncio.create_task(self._join_public_channels())
+
+    async def _join_public_channels(self):
+        """
+        Join all username-based channels so Telethon receives their messages.
+        Numeric-ID channels (private) cannot be joined this way.
+        """
+        for channel_id in list(self._monitored_channels):
+            if channel_id.lstrip("-").isdigit():
+                continue  # numeric ID — assume already a member or private
+            username = _strip_tg_url(channel_id)  # strip https://t.me/ if present
+            try:
+                await self.client(JoinChannelRequest(username))
+                logger.info(f"Joined channel: {username}")
+            except UserAlreadyParticipantError:
+                logger.info(f"Already a member of: {username}")
+            except ChannelPrivateError:
+                logger.warning(f"Cannot join private channel {username} — add the numeric ID instead")
+            except Exception as e:
+                logger.warning(f"Could not join {username}: {e}")
 
     def set_message_callback(self, callback: Callable):
         self.message_callback = callback
@@ -99,10 +170,10 @@ class TelegramService:
         async for dialog in self.client.iter_dialogs():
             if hasattr(dialog.entity, "broadcast") or hasattr(dialog.entity, "megagroup"):
                 dialogs.append({
-                    "id": str(dialog.id),
-                    "name": dialog.name,
+                    "id":       str(dialog.id),
+                    "name":     dialog.name,
                     "username": getattr(dialog.entity, "username", None),
-                    "type": "channel" if getattr(dialog.entity, "broadcast", False) else "group",
+                    "type":     "channel" if getattr(dialog.entity, "broadcast", False) else "group",
                 })
         return dialogs
 
