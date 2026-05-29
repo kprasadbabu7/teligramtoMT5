@@ -1,69 +1,77 @@
 """
-Generate TG->MT5 Copier project documentation as a PDF.
-Run from the project root: python generate_docs.py
+Generate TG->MT5 Copier complete project documentation as PDF.
+Run: python generate_docs.py
 Output: TG_MT5_Copier_Documentation.pdf
 """
 from fpdf import FPDF
 from fpdf.enums import XPos, YPos
 from datetime import datetime
 
-# --- Color palette ------------------------------------------------------------
-DARK      = (18,  18,  25)
-BRAND     = (99,  102, 241)   # indigo-500
-ACCENT    = (16,  185, 129)   # emerald-500
-WARN      = (245, 158,  11)   # amber-500
-LIGHT_BG  = (245, 246, 250)
-BORDER    = (220, 220, 230)
-WHITE     = (255, 255, 255)
-GRAY      = (100, 100, 120)
-TEXT      = (30,  30,  50)
+BRAND    = (99,  102, 241)
+ACCENT   = (16,  185, 129)
+WARN     = (245, 158,  11)
+DANGER   = (239,  68,  68)
+DARK     = (18,   18,  25)
+LIGHT_BG = (245, 246, 250)
+BORDER   = (220, 220, 230)
+WHITE    = (255, 255, 255)
+GRAY     = (110, 110, 130)
+TEXT     = (30,   30,  50)
+CODE_BG  = (240, 240, 252)
+CODE_FG  = (50,   50, 130)
 
 
-class DocPDF(FPDF):
+class PDF(FPDF):
     def __init__(self):
         super().__init__()
-        self.set_auto_page_break(auto=True, margin=20)
+        self.set_auto_page_break(auto=True, margin=22)
         self.set_margins(18, 18, 18)
 
-    # -- Page header & footer --------------------------------------------------
     def header(self):
         if self.page_no() == 1:
             return
         self.set_fill_color(*BRAND)
-        self.rect(0, 0, 210, 10, 'F')
-        self.set_font('Helvetica', 'B', 8)
+        self.rect(0, 0, 210, 9, 'F')
+        self.set_font('Helvetica', 'B', 7.5)
         self.set_text_color(*WHITE)
-        self.set_xy(0, 1)
-        self.cell(210, 8, 'TG->MT5 Signal Copier  |  Technical Documentation', align='C')
+        self.set_xy(0, 0.5)
+        self.cell(210, 8, 'TG->MT5 Signal Copier  --  Complete Technical Documentation', align='C')
         self.set_text_color(*TEXT)
-        self.ln(6)
+        self.ln(5)
 
     def footer(self):
-        self.set_y(-14)
-        self.set_font('Helvetica', '', 8)
+        self.set_y(-13)
+        self.set_draw_color(*BORDER)
+        self.set_line_width(0.3)
+        self.line(18, self.get_y(), 192, self.get_y())
+        self.set_font('Helvetica', '', 7.5)
         self.set_text_color(*GRAY)
-        self.cell(0, 8, f'Page {self.page_no()}  |  Generated {datetime.now().strftime("%Y-%m-%d")}', align='C')
+        self.cell(0, 8,
+                  f'Page {self.page_no()}  |  TG->MT5 Signal Copier v2.0  |  '
+                  f'Generated {datetime.now().strftime("%Y-%m-%d")}',
+                  align='C')
 
-    # -- Helpers ---------------------------------------------------------------
+    # ---------- typography helpers ----------
+
     def h1(self, txt):
-        self.ln(4)
-        self.set_fill_color(*BRAND)
-        self.rect(self.get_x(), self.get_y(), 174, 10, 'F')
-        self.set_font('Helvetica', 'B', 14)
-        self.set_text_color(*WHITE)
-        self.cell(174, 10, f'  {txt}', new_x=XPos.LMARGIN, new_y=YPos.NEXT)
-        self.set_text_color(*TEXT)
         self.ln(3)
+        self.set_fill_color(*BRAND)
+        self.rect(self.l_margin, self.get_y(), self.epw, 11, 'F')
+        self.set_font('Helvetica', 'B', 13)
+        self.set_text_color(*WHITE)
+        self.cell(self.epw, 11, f'  {txt}', new_x=XPos.LMARGIN, new_y=YPos.NEXT)
+        self.set_text_color(*TEXT)
+        self.ln(2)
 
     def h2(self, txt):
         self.ln(3)
-        self.set_font('Helvetica', 'B', 12)
+        self.set_font('Helvetica', 'B', 11)
         self.set_text_color(*BRAND)
         self.set_fill_color(*LIGHT_BG)
-        self.cell(174, 8, f'  {txt}', fill=True, new_x=XPos.LMARGIN, new_y=YPos.NEXT)
+        self.cell(self.epw, 8, f'  {txt}', fill=True, new_x=XPos.LMARGIN, new_y=YPos.NEXT)
         self.set_draw_color(*BRAND)
-        self.set_line_width(0.5)
-        self.line(18, self.get_y(), 192, self.get_y())
+        self.set_line_width(0.4)
+        self.line(self.l_margin, self.get_y(), self.l_margin + self.epw, self.get_y())
         self.set_text_color(*TEXT)
         self.ln(2)
 
@@ -71,941 +79,1343 @@ class DocPDF(FPDF):
         self.ln(2)
         self.set_font('Helvetica', 'B', 10)
         self.set_text_color(*ACCENT)
-        self.cell(174, 6, txt, new_x=XPos.LMARGIN, new_y=YPos.NEXT)
+        self.cell(self.epw, 6, txt, new_x=XPos.LMARGIN, new_y=YPos.NEXT)
         self.set_text_color(*TEXT)
 
     def body(self, txt):
-        self.set_font('Helvetica', '', 10)
+        self.set_font('Helvetica', '', 9.5)
         self.set_text_color(*TEXT)
-        self.multi_cell(174, 5.5, txt)
+        self.multi_cell(self.epw, 5.5, txt)
         self.ln(1)
 
-    def bullet(self, txt, indent=6):
-        self.set_font('Helvetica', '', 10)
+    def bullet(self, txt, indent=5):
+        self.set_font('Helvetica', '', 9.5)
         self.set_text_color(*TEXT)
-        x = self.get_x()
-        self.set_x(x + indent)
+        ox = self.l_margin
+        self.set_x(ox + indent)
         self.set_fill_color(*BRAND)
-        self.circle(self.get_x() - 1, self.get_y() + 3.5, 1.2, 'F')
-        self.set_x(x + indent + 4)
-        self.multi_cell(174 - indent - 4, 5.5, txt)
-        self.set_x(x)
+        self.circle(self.get_x() - 1.5, self.get_y() + 3.2, 1.1, 'F')
+        self.set_x(ox + indent + 3.5)
+        self.multi_cell(self.epw - indent - 3.5, 5.5, txt)
+        self.set_x(ox)
+
+    def sub_bullet(self, txt, indent=12):
+        self.set_font('Helvetica', '', 9)
+        self.set_text_color(*GRAY)
+        ox = self.l_margin
+        self.set_x(ox + indent)
+        self.cell(3, 5.5, '-')
+        self.multi_cell(self.epw - indent - 3, 5.5, txt)
+        self.set_x(ox)
+        self.set_text_color(*TEXT)
 
     def code(self, txt):
-        self.set_font('Courier', '', 9)
-        self.set_fill_color(240, 240, 248)
-        self.set_text_color(60, 60, 120)
-        self.set_draw_color(*BORDER)
-        self.set_line_width(0.3)
         lines = txt.strip().split('\n')
-        self.rect(self.get_x(), self.get_y(), 174, len(lines) * 5.5 + 4, 'FD')
-        self.set_xy(self.get_x() + 3, self.get_y() + 2)
+        h = len(lines) * 5 + 5
+        y0 = self.get_y()
+        self.set_fill_color(*CODE_BG)
+        self.set_draw_color(*BORDER)
+        self.set_line_width(0.2)
+        self.rect(self.l_margin, y0, self.epw, h, 'FD')
+        self.set_font('Courier', '', 8.5)
+        self.set_text_color(*CODE_FG)
+        self.set_xy(self.l_margin + 3, y0 + 2.5)
         for line in lines:
-            self.cell(170, 5.5, line, new_x=XPos.LMARGIN, new_y=YPos.NEXT)
-            self.set_x(21)
+            self.cell(self.epw - 3, 5, line, new_x=XPos.LMARGIN, new_y=YPos.NEXT)
+            self.set_x(self.l_margin + 3)
         self.set_text_color(*TEXT)
         self.ln(2)
 
-    def info_box(self, title, txt, color=ACCENT):
-        self.ln(2)
+    def note(self, title, txt, color=ACCENT):
+        self.ln(1)
+        y0 = self.get_y()
         self.set_fill_color(*color)
-        self.rect(18, self.get_y(), 174, 7, 'F')
+        self.rect(self.l_margin, y0, 3, 0.1, 'F')   # will be redrawn after height known
         self.set_font('Helvetica', 'B', 9)
-        self.set_text_color(*WHITE)
-        self.cell(174, 7, f'  {title}', new_x=XPos.LMARGIN, new_y=YPos.NEXT)
-        self.set_fill_color(*LIGHT_BG)
-        self.set_font('Helvetica', '', 10)
+        self.set_text_color(*color)
+        self.cell(self.epw, 6, f'  {title}', new_x=XPos.LMARGIN, new_y=YPos.NEXT)
+        self.set_font('Helvetica', '', 9)
         self.set_text_color(*TEXT)
-        start_y = self.get_y()
-        self.set_x(21)
-        self.multi_cell(168, 5.5, txt)
-        end_y = self.get_y()
-        self.rect(18, start_y, 174, end_y - start_y + 2, 'F')
-        self.set_xy(21, start_y)
-        self.multi_cell(168, 5.5, txt)
+        x0 = self.l_margin
+        self.set_x(x0 + 4)
+        self.multi_cell(self.epw - 4, 5.5, txt)
+        y1 = self.get_y()
+        self.set_fill_color(*color)
+        self.rect(self.l_margin, y0 + 6, 2.5, y1 - y0 - 6 + 2, 'F')
         self.ln(3)
 
-    def table_row(self, cols, widths, header=False):
-        self.set_font('Helvetica', 'B' if header else '', 9)
-        if header:
-            self.set_fill_color(*BRAND)
-            self.set_text_color(*WHITE)
-        else:
-            self.set_fill_color(*LIGHT_BG if self.get_y() % 2 < 1 else WHITE)
-            self.set_text_color(*TEXT)
-        fill = True
-        for col, w in zip(cols, widths):
-            self.cell(w, 7, f' {col}', border=1, fill=fill)
+    def table(self, headers, rows, widths):
+        # header row
+        self.set_font('Helvetica', 'B', 8.5)
+        self.set_fill_color(*BRAND)
+        self.set_text_color(*WHITE)
+        for h, w in zip(headers, widths):
+            self.cell(w, 7, f' {h}', border=1, fill=True)
         self.ln()
+        self.set_font('Helvetica', '', 8.5)
+        for ri, row in enumerate(rows):
+            if ri % 2 == 0:
+                self.set_fill_color(*LIGHT_BG)
+            else:
+                self.set_fill_color(*WHITE)
+            self.set_text_color(*TEXT)
+            for cell, w in zip(row, widths):
+                self.cell(w, 6.5, f' {cell}', border=1, fill=True)
+            self.ln()
         self.set_text_color(*TEXT)
+        self.ln(2)
 
     def kv(self, key, val):
-        self.set_font('Helvetica', 'B', 10)
+        self.set_font('Helvetica', 'B', 9.5)
         self.set_text_color(*BRAND)
-        self.cell(45, 6, key + ':')
-        self.set_font('Helvetica', '', 10)
+        self.cell(48, 6, key + ':')
+        self.set_font('Helvetica', '', 9.5)
         self.set_text_color(*TEXT)
-        self.multi_cell(129, 6, val)
+        self.multi_cell(self.epw - 48, 6, val)
 
 
-# --- Build document -----------------------------------------------------------
-pdf = DocPDF()
+# =============================================================================
+pdf = PDF()
 
-# ==============================================================================
+# =============================================================================
 # COVER PAGE
-# ==============================================================================
+# =============================================================================
 pdf.add_page()
+
 pdf.set_fill_color(*BRAND)
-pdf.rect(0, 0, 210, 80, 'F')
-
-pdf.set_font('Helvetica', 'B', 28)
-pdf.set_text_color(*WHITE)
-pdf.set_y(22)
-pdf.cell(210, 14, 'TG -> MT5 Signal Copier', align='C', new_x=XPos.LMARGIN, new_y=YPos.NEXT)
-
-pdf.set_font('Helvetica', '', 14)
-pdf.set_y(40)
-pdf.cell(210, 10, 'Complete Project Documentation', align='C', new_x=XPos.LMARGIN, new_y=YPos.NEXT)
-
-pdf.set_font('Helvetica', '', 11)
-pdf.set_y(55)
-pdf.cell(210, 8, 'Automated Forex Signal Trading System', align='C', new_x=XPos.LMARGIN, new_y=YPos.NEXT)
+pdf.rect(0, 0, 210, 85, 'F')
 
 pdf.set_fill_color(*DARK)
-pdf.rect(0, 80, 210, 20, 'F')
+pdf.rect(0, 85, 210, 18, 'F')
+
+pdf.set_font('Helvetica', 'B', 30)
+pdf.set_text_color(*WHITE)
+pdf.set_y(20)
+pdf.cell(210, 16, 'TG -> MT5 Signal Copier', align='C', new_x=XPos.LMARGIN, new_y=YPos.NEXT)
+
+pdf.set_font('Helvetica', '', 14)
+pdf.set_y(42)
+pdf.cell(210, 10, 'Complete Technical Documentation', align='C', new_x=XPos.LMARGIN, new_y=YPos.NEXT)
+
 pdf.set_font('Helvetica', '', 10)
-pdf.set_text_color(180, 180, 200)
-pdf.set_y(85)
-pdf.cell(210, 10, f'Version 2.0  |  Generated {datetime.now().strftime("%B %d, %Y")}', align='C')
+pdf.set_y(57)
+pdf.cell(210, 8, 'Automated Telegram-to-MT5 Forex Signal Trading System', align='C', new_x=XPos.LMARGIN, new_y=YPos.NEXT)
+
+pdf.set_text_color(180, 180, 210)
+pdf.set_y(88)
+pdf.set_font('Helvetica', '', 9.5)
+pdf.cell(210, 10, f'Version 2.0  |  {datetime.now().strftime("%B %Y")}  |  FastAPI + React + MongoDB', align='C')
 
 pdf.set_text_color(*TEXT)
-pdf.set_y(115)
-
-pdf.set_font('Helvetica', 'B', 13)
+pdf.set_y(118)
+pdf.set_font('Helvetica', 'B', 12)
 pdf.set_text_color(*BRAND)
-pdf.cell(210, 8, 'At a Glance', align='C', new_x=XPos.LMARGIN, new_y=YPos.NEXT)
-pdf.ln(4)
+pdf.cell(210, 8, 'Feature Overview', align='C', new_x=XPos.LMARGIN, new_y=YPos.NEXT)
+pdf.ln(3)
 
-glance = [
-    ('[TG]', 'Telegram Monitoring', 'Listens to configured Telegram groups/channels in real-time'),
-    ('[AI]', 'Smart Signal Parsing', 'Extracts Symbol, Action, Entry, SL, TP1-TP5 with custom keywords'),
-    ('[MT5]', 'MT5 Trade Execution', 'Executes BUY/SELL market or pending orders automatically'),
-    ('[TSL]', 'Trailing Stop Loss', 'Moves SL to breakeven and locks profit as each TP is hit'),
-    ('[SaaS]', 'SaaS Multi-User', 'Admin creates packages, users subscribe, full access control'),
-    ('[DASH]', 'Live Dashboard', 'Real-time P&L, open positions, signal history, date filters'),
+features = [
+    ('[TG]',   'Real-Time Telegram Monitoring',  'Listens to multiple channels/groups as a user account (Telethon)'),
+    ('[PARSE]','Smart Signal Parser',             'Handles 20+ message formats, Unicode normalisation, custom keywords'),
+    ('[MT5]',  'Automated MT5 Execution',         'Market & pending orders, lot splitting across TP levels'),
+    ('[TSL]',  'Registry-Based Trailing SL',      'SL moves to entry on TP1, then locks profit per TP hit'),
+    ('[SYNC]', '10-Second Position Sync',         'Detects closed trades, updates floating P&L, triggers trailing SL'),
+    ('[SAAS]', 'Multi-User SaaS',                 'JWT auth, packages, subscriptions, admin panel, per-user data'),
+    ('[DASH]', 'Live React Dashboard',            'Real-time P&L, open positions, date filters, WebSocket updates'),
 ]
-pdf.set_font('Helvetica', '', 10)
-pdf.set_text_color(*TEXT)
-for icon, title, desc in glance:
-    x = pdf.get_x()
+pdf.set_font('Helvetica', '', 9.5)
+for tag, title, desc in features:
     y = pdf.get_y()
     pdf.set_fill_color(*LIGHT_BG)
-    pdf.rect(18, y, 174, 14, 'FD')
-    pdf.set_font('Helvetica', 'B', 10)
+    pdf.rect(18, y, 174, 13, 'FD')
+    pdf.set_font('Helvetica', 'B', 9.5)
     pdf.set_text_color(*BRAND)
     pdf.set_xy(23, y + 2)
-    pdf.cell(60, 5, f'{icon}  {title}')
+    pdf.cell(58, 5, f'{tag}  {title}')
     pdf.set_font('Helvetica', '', 9)
     pdf.set_text_color(*GRAY)
-    pdf.set_xy(90, y + 2)
-    pdf.multi_cell(100, 5, desc)
-    pdf.set_y(y + 15)
+    pdf.set_xy(87, y + 2)
+    pdf.multi_cell(103, 5, desc)
+    pdf.set_y(y + 14)
 pdf.set_text_color(*TEXT)
 
-# ==============================================================================
+# =============================================================================
 # TABLE OF CONTENTS
-# ==============================================================================
+# =============================================================================
 pdf.add_page()
 pdf.h1('Table of Contents')
+pdf.ln(3)
 toc = [
-    ('1', 'Project Overview', '3'),
-    ('2', 'System Architecture', '3'),
-    ('3', 'Technology Stack', '4'),
-    ('4', 'Installation & Setup', '4'),
-    ('5', 'Running the Application', '5'),
-    ('6', 'User Accounts & SaaS Subscription', '6'),
-    ('7', 'Admin Panel', '7'),
-    ('8', 'Dashboard', '8'),
-    ('9', 'Signal Parsing & Format', '9'),
-    ('10', 'Telegram Channel Configuration', '10'),
-    ('11', 'Trade Execution Logic', '12'),
-    ('12', 'Trailing Stop Loss', '13'),
-    ('13', 'Trades Page', '14'),
-    ('14', 'MT5 Connection & Account', '15'),
-    ('15', 'WebSocket Real-Time Updates', '15'),
-    ('16', 'Security & Authentication', '16'),
-    ('17', 'Troubleshooting', '16'),
+    ('1',  'Project Overview',                       '3'),
+    ('2',  'System Architecture',                    '3'),
+    ('3',  'Technology Stack',                       '4'),
+    ('4',  'Installation & Setup',                   '5'),
+    ('5',  'Running the Application',                '6'),
+    ('6',  'Signal Parsing Engine',                  '7'),
+    ('7',  'Telegram Service',                       '9'),
+    ('8',  'MT5 Service',                            '10'),
+    ('9',  'Trade Execution Logic',                  '12'),
+    ('10', 'Trailing Stop-Loss (Registry-Based)',    '13'),
+    ('11', 'Position Sync Loop',                     '14'),
+    ('12', 'Channel Configuration',                  '15'),
+    ('13', 'Frontend -- Dashboard',                  '16'),
+    ('14', 'Frontend -- Signals Page',               '17'),
+    ('15', 'Frontend -- Trades Page',                '17'),
+    ('16', 'Frontend -- Settings Page',              '18'),
+    ('17', 'Frontend -- Connections Page',           '18'),
+    ('18', 'WebSocket Real-Time Updates',            '19'),
+    ('19', 'SaaS Architecture (MongoDB)',            '19'),
+    ('20', 'Admin Panel',                            '20'),
+    ('21', 'Security & Authentication',              '21'),
+    ('22', 'Complete API Reference',                 '22'),
+    ('23', 'Troubleshooting',                        '24'),
 ]
-pdf.ln(4)
 for num, title, page in toc:
-    pdf.set_font('Helvetica', '', 11)
+    pdf.set_font('Helvetica', '', 10)
     pdf.set_text_color(*TEXT)
     pdf.cell(10, 8, num + '.')
     pdf.cell(140, 8, title)
     pdf.set_text_color(*GRAY)
-    pdf.cell(24, 8, page, align='R')
+    pdf.cell(22, 8, page, align='R')
     pdf.set_draw_color(*BORDER)
-    pdf.set_line_width(0.2)
+    pdf.set_line_width(0.15)
     pdf.line(18, pdf.get_y() + 7.8, 192, pdf.get_y() + 7.8)
     pdf.ln(8)
     pdf.set_text_color(*TEXT)
 
-# ==============================================================================
+# =============================================================================
 # 1. PROJECT OVERVIEW
-# ==============================================================================
+# =============================================================================
 pdf.add_page()
 pdf.h1('1. Project Overview')
 pdf.body(
-    'TG->MT5 Signal Copier is a full-stack SaaS trading automation platform that monitors '
-    'Telegram channels for trading signals, parses them automatically, and executes the '
-    'corresponding trades on MetaTrader 5 -- all in real time.\n\n'
-    'The system supports multiple Telegram channels (each treated as a separate signal source), '
-    'smart trailing stop loss, pending orders when the entry price differs from market price, '
-    'and a complete multi-user subscription model where an admin controls access.'
+    'TG->MT5 Signal Copier is a full-stack SaaS trading automation platform. '
+    'It monitors Telegram channels for trading signals, parses them automatically using a '
+    'robust multi-format parser, and executes the corresponding orders on MetaTrader 5 -- '
+    'all in real time.\n\n'
+    'The system supports multiple Telegram channels simultaneously, smart signal-based trailing '
+    'stop-loss (using a persistent registry that survives backend restarts), automatic pending '
+    'orders when the signal entry price differs from the live market price, multi-TP lot '
+    'splitting, and a complete SaaS subscription model managed from an admin panel.'
 )
 
-pdf.h2('Core Workflow')
+pdf.h2('End-to-End Signal Flow')
 steps = [
     'Telegram message arrives in a monitored group/channel',
-    'Signal parser extracts Symbol, Action (BUY/SELL), Entry Price, SL, TP1-TP5',
-    'If channel has custom keywords, they override the default parser',
-    'If entry price differs from current market price -> pending order placed at entry price',
-    'If entry price matches market price -> market order executed immediately',
-    'Lot size split equally across all TP levels (e.g. 5 TPs = 0.002 each for 0.01 lots)',
-    'Every 10 seconds: sync open positions with MT5, update P&L, detect closed trades',
-    'When a TP trade closes with profit -> trailing SL moves on remaining open trades',
-    'All data (signals, trades, channels) stored in MongoDB Atlas cloud database',
+    'Telegram service receives it via Telethon NewMessage event handler',
+    'Signal parser normalises Unicode, detects action (BUY/SELL/CLOSE), extracts Symbol, Entry, SL, TP1-TP5',
+    'Channel is matched by telegram_id or username; custom keywords applied if configured',
+    'Signal saved to database (status = pending)',
+    'If channel is active and signal is valid -> execute_signal() called automatically',
+    'If entry price is far from current price -> pending order (LIMIT or STOP) placed at exact entry',
+    'If entry is close to current price -> market order placed immediately (SL pip-distance preserved)',
+    'Lot size split equally across TP levels (e.g. 0.10 / 5 TPs = 0.020 per trade)',
+    'Each trade stored in DB with its TP level; registry.json records signal metadata by MT5 comment',
+    'Every 10 seconds: positions synced with MT5, P&L updated, closed trades detected',
+    'When a TP-level trade closes in profit -> trailing SL moves on all remaining sibling trades',
+    'All events broadcast to frontend via WebSocket for live updates',
 ]
-for i, step in enumerate(steps, 1):
-    pdf.set_font('Helvetica', 'B', 10)
+for i, s in enumerate(steps, 1):
+    pdf.set_font('Helvetica', 'B', 9.5)
     pdf.set_text_color(*BRAND)
-    pdf.cell(10, 6, str(i) + '.')
-    pdf.set_font('Helvetica', '', 10)
+    pdf.cell(8, 6, f'{i}.')
+    pdf.set_font('Helvetica', '', 9.5)
     pdf.set_text_color(*TEXT)
-    pdf.multi_cell(164, 6, step)
-    pdf.set_x(18)
+    pdf.multi_cell(pdf.epw - 8, 6, s)
+    pdf.set_x(pdf.l_margin)
 
-# ==============================================================================
+# =============================================================================
 # 2. SYSTEM ARCHITECTURE
-# ==============================================================================
+# =============================================================================
 pdf.h1('2. System Architecture')
-pdf.body('The system has three layers: a React frontend, a FastAPI backend, and MongoDB Atlas cloud database.')
-pdf.ln(2)
+pdf.body('Three-tier architecture: React frontend, FastAPI backend, MongoDB cloud database, plus external integrations with Telegram API and MT5.')
 
 layers = [
-    ('Frontend (React + Vite)', 'Runs on port 5173. Provides the dashboard UI. Communicates with the backend over HTTP (REST API) and WebSocket for live updates.'),
-    ('Backend (FastAPI + Python)', 'Runs on port 8000. Handles API requests, Telegram monitoring, signal parsing, MT5 order execution, position sync, and trailing SL logic.'),
-    ('Database (MongoDB Atlas)', 'Cloud-hosted MongoDB. Stores users, packages, subscriptions, channels, signals, and trades. Accessed via Beanie ODM (async).'),
-    ('MetaTrader 5', 'Desktop trading platform on the same Windows machine. The Python MetaTrader5 package connects via COM. Executes orders directly.'),
-    ('Telegram (Telethon)', 'Connects to Telegram as a user account (not a bot). Listens to specified groups/channels and fires callbacks on new messages.'),
+    ('Frontend (React + Vite)', 'port 5173',
+     'SPA with Dashboard, Signals, Trades, Settings, Connections, Admin pages. '
+     'Communicates via REST API and WebSocket. Tailwind CSS, TanStack Query, Lucide icons.'),
+    ('Backend (FastAPI + Python)', 'port 8000',
+     'Async REST API, WebSocket server, Telegram listener, signal parser, MT5 order manager, '
+     'position sync loop (every 10s), trailing SL engine, registry persistence.'),
+    ('Database (MongoDB Atlas)', 'cloud',
+     'Document store for Users, Packages, Subscriptions, Channels, Signals, Trades. '
+     'Accessed via Beanie ODM (async, built on Motor 3.x).'),
+    ('MetaTrader 5', 'same Windows machine',
+     'Desktop trading platform. Python MetaTrader5 package connects via Windows COM API. '
+     'Executes market + pending orders, reads live positions and deal history.'),
+    ('Telegram API (Telethon)', 'cloud',
+     'User-account mode (not bot). Listens to specified groups/channels. '
+     'Fires on_message callback with raw text and channel metadata.'),
 ]
-for title, desc in layers:
+for title, where, desc in layers:
+    y = pdf.get_y()
     pdf.set_fill_color(*BRAND)
-    pdf.rect(18, pdf.get_y(), 4, 12, 'F')
-    pdf.set_xy(25, pdf.get_y() + 1)
-    pdf.set_font('Helvetica', 'B', 10)
+    pdf.rect(pdf.l_margin, y, 2.5, 14, 'F')
+    pdf.set_xy(pdf.l_margin + 5, y + 1)
+    pdf.set_font('Helvetica', 'B', 9.5)
     pdf.set_text_color(*BRAND)
-    pdf.cell(60, 5, title)
+    pdf.cell(62, 5.5, title)
+    pdf.set_font('Helvetica', 'I', 8.5)
+    pdf.set_text_color(*GRAY)
+    pdf.cell(30, 5.5, where)
+    pdf.ln(5.5)
+    pdf.set_x(pdf.l_margin + 5)
     pdf.set_font('Helvetica', '', 9)
     pdf.set_text_color(*TEXT)
-    x = pdf.get_x()
-    pdf.multi_cell(100, 5, desc)
-    pdf.ln(3)
+    pdf.multi_cell(pdf.epw - 5, 5, desc)
+    pdf.ln(2)
 
-# ==============================================================================
+# =============================================================================
 # 3. TECHNOLOGY STACK
-# ==============================================================================
+# =============================================================================
+pdf.add_page()
 pdf.h1('3. Technology Stack')
 pdf.ln(2)
-pdf.set_font('Helvetica', 'B', 9)
-pdf.table_row(['Component', 'Technology', 'Version', 'Purpose'], [45, 45, 25, 59], header=True)
-stack = [
-    ('Backend Framework', 'FastAPI', '0.115+', 'Async REST API + WebSocket server'),
-    ('ASGI Server', 'Uvicorn', '0.30+', 'Production-grade async server'),
-    ('Database ORM', 'Beanie + Motor', '1.30 / 3.7', 'Async MongoDB ODM'),
-    ('Database', 'MongoDB Atlas', 'Cloud', 'Document storage (free tier)'),
-    ('Telegram Client', 'Telethon', '1.36+', 'User-mode Telegram API'),
-    ('MT5 Interface', 'MetaTrader5', '5.0+', 'Windows COM interface to MT5'),
-    ('Authentication', 'python-jose', '3.3+', 'JWT token generation & validation'),
-    ('Password Hashing', 'bcrypt', '5.0+', 'Secure password storage'),
-    ('Signal Parsing', 'regex', '2024+', 'Robust Unicode-aware regex'),
-    ('Frontend', 'React + Vite', '18 / 5', 'Single-page application'),
-    ('UI Components', 'Tailwind CSS', '3.4+', 'Utility-first CSS framework'),
-    ('Data Fetching', 'TanStack Query', '5.0+', 'Server-state management + cache'),
-    ('HTTP Client', 'Axios', '1.7+', 'API requests with JWT interceptor'),
-    ('Icons', 'Lucide React', '0.395+', 'Consistent icon set'),
-]
-for row in stack:
-    pdf.table_row(row, [45, 45, 25, 59])
-pdf.set_text_color(*TEXT)
+pdf.table(
+    ['Layer', 'Technology', 'Version', 'Role'],
+    [
+        ('Backend Framework', 'FastAPI',        '0.115+',    'Async REST API + WebSocket'),
+        ('ASGI Server',       'Uvicorn',         '0.30+',    'Production async server'),
+        ('Database ORM',      'Beanie + Motor',  '1.30 / 3.7','Async MongoDB ODM'),
+        ('Database',          'MongoDB Atlas',   'Cloud M0',  'Document storage'),
+        ('Telegram Client',   'Telethon',        '1.36+',    'User-mode Telegram API'),
+        ('MT5 Interface',     'MetaTrader5',     '5.0+',     'Windows COM to MT5'),
+        ('Auth / JWT',        'python-jose',     '3.3+',     'Token generation & validation'),
+        ('Password Hash',     'bcrypt',          '5.0+',     'Secure password storage'),
+        ('Signal Parser',     'regex (stdlib)',  'built-in',  'Unicode-aware regex engine'),
+        ('Frontend',          'React + Vite',    '18 / 5.x', 'Single-page application'),
+        ('Styling',           'Tailwind CSS',    '3.4+',     'Utility-first CSS'),
+        ('Server State',      'TanStack Query',  '5.0+',     'Cache + background refetch'),
+        ('HTTP Client',       'Axios',           '1.7+',     'JWT interceptor + API calls'),
+        ('Icons',             'Lucide React',    '0.395+',   'Consistent icon set'),
+        ('PDF Docs',          'fpdf2',           '2.8+',     'PDF generation'),
+    ],
+    [42, 40, 26, 66]
+)
 
-# ==============================================================================
+# =============================================================================
 # 4. INSTALLATION & SETUP
-# ==============================================================================
-pdf.add_page()
+# =============================================================================
 pdf.h1('4. Installation & Setup')
 
 pdf.h2('Prerequisites')
-for req in ['Windows 10/11 (MetaTrader5 Python package requires Windows)',
-            'Python 3.11 or 3.12 (recommended -- 3.13 has some package compatibility issues)',
-            'Node.js 18+ and npm',
-            'MetaTrader 5 desktop app installed and logged into your broker account',
-            'MongoDB Atlas account (free tier is sufficient)',
-            'Telegram account with API credentials from my.telegram.org']:
+for req in [
+    'Windows 10 or 11  (MetaTrader5 Python package is Windows-only)',
+    'Python 3.11 or 3.12 recommended (3.13 has minor package compatibility gaps)',
+    'Node.js 18+ with npm',
+    'MetaTrader 5 desktop app installed and logged into your broker account',
+    'MongoDB Atlas account -- free M0 tier is sufficient',
+    'Telegram account -- API credentials from my.telegram.org (not BotFather)',
+]:
     pdf.bullet(req)
 
 pdf.h2('Backend Setup')
-pdf.code('''# 1. Navigate to backend folder
-cd e:\\Prasad\\TeligramCopyear\\backend
+pdf.code('''cd e:\\Prasad\\TeligramCopyear\\backend
 
-# 2. Create virtual environment
 python -m venv venv
-
-# 3. Activate virtual environment
 .\\venv\\Scripts\\activate
 
-# 4. Install dependencies
 pip install --prefer-binary -r requirements.txt''')
 
-pdf.h2('Environment Configuration (.env file)')
-pdf.body('Create or edit backend/.env with your actual credentials:')
-pdf.code('''# === TELEGRAM API ===
-TELEGRAM_API_ID=your_api_id_from_my.telegram.org
-TELEGRAM_API_HASH=your_api_hash
-TELEGRAM_PHONE=+919999999999
+pdf.h2('Frontend Setup')
+pdf.code('''cd e:\\Prasad\\TeligramCopyear\\frontend
+npm install''')
 
-# === MT5 SETTINGS ===
-MT5_LOGIN=your_account_number
-MT5_PASSWORD=your_mt5_password
-MT5_SERVER=your_broker_server_name
+pdf.h2('Environment File (backend/.env)')
+pdf.body('Create backend/.env -- never commit this file to git:')
+pdf.code('''# Telegram (from my.telegram.org -> My Applications)
+TELEGRAM_API_ID=12345678
+TELEGRAM_API_HASH=abcdef1234567890abcdef1234567890
+TELEGRAM_PHONE=+919876543210
 
-# === MONGODB ===
-# Encode @ in password as %40
+# MetaTrader 5
+MT5_LOGIN=101234567
+MT5_PASSWORD=YourMT5Password
+MT5_SERVER=XMGlobal-MT5 5
+
+# MongoDB Atlas  (encode @ in password as %40)
 MONGODB_URL=mongodb+srv://user:pass%40word@cluster.mongodb.net/
 MONGODB_DB_NAME=tg_mt5_copier
 
-# === AUTH ===
-JWT_SECRET_KEY=your_random_64_char_secret_key
+# JWT Auth
+JWT_SECRET_KEY=replace_with_64_random_chars_hex_string_here
 JWT_EXPIRE_MINUTES=10080
-ADMIN_EMAIL=admin@yourdomain.com
-ADMIN_PASSWORD=your_secure_admin_password
 
-# === APP SETTINGS ===
+# Admin account (created on first startup)
+ADMIN_EMAIL=admin@yourdomain.com
+ADMIN_PASSWORD=StrongAdminPass123
+
+# Trade settings
 HOST=0.0.0.0
 PORT=8000
 DEFAULT_LOT_SIZE=0.01
 MAGIC_NUMBER=20240101''')
 
-pdf.h2('Frontend Setup')
-pdf.code('''# Navigate to frontend folder
-cd e:\\Prasad\\TeligramCopyear\\frontend
-
-# Install Node dependencies
-npm install''')
-
-pdf.h2('MongoDB Atlas Setup')
-for step in [
-    'Go to cloud.mongodb.com and create a free account',
-    'Create a new cluster (free M0 tier)',
-    'Create a database user with read/write permissions',
-    'Go to Network Access -> Add IP Address -> Allow access from anywhere (0.0.0.0/0)',
-    'Copy the connection string and paste in .env MONGODB_URL (encode @ in password as %40)',
+pdf.h2('MongoDB Atlas Setup Steps')
+for s in [
+    'Create free account at cloud.mongodb.com',
+    'Create new cluster -> choose free M0 tier',
+    'Database Access -> Add new user with readWrite role',
+    'Network Access -> Add IP 0.0.0.0/0 (allow from anywhere)',
+    'Connect -> Drivers -> copy connection string into .env MONGODB_URL',
+    'Important: if password contains @ encode it as %40 in the URL',
 ]:
-    pdf.bullet(step)
+    pdf.bullet(s)
 
-# ==============================================================================
+# =============================================================================
 # 5. RUNNING THE APPLICATION
-# ==============================================================================
+# =============================================================================
 pdf.add_page()
 pdf.h1('5. Running the Application')
 
-pdf.h2('First-Time Admin Setup')
-pdf.body('Before starting the server for the first time, create the admin user:')
+pdf.h2('First-Time: Create Admin User')
 pdf.code('''cd e:\\Prasad\\TeligramCopyear\\backend
 .\\venv\\Scripts\\python.exe reset_admin.py''')
-pdf.body('This creates the admin account using ADMIN_EMAIL and ADMIN_PASSWORD from .env.')
 
-pdf.h2('Starting the Backend')
+pdf.h2('Start Backend')
 pdf.code('''.\\venv\\Scripts\\python.exe -m uvicorn main:app --host 0.0.0.0 --port 8000 --reload''')
-pdf.body('Expected startup output:')
+
+pdf.h2('Expected Startup Output')
 pdf.code('''INFO  main - Starting up...
 INFO  main - Admin user already exists
-INFO  mt5_service - MT5 connected: 101403472 @ XMGlobal-MT5 5
-INFO  main - Connecting to Telegram (enter OTP in terminal if prompted)...
-INFO  telethon - Connection complete!
-INFO  main - Monitoring: [channel_ids...]
+INFO  mt5_service - MT5 connected: 101234567 @ XMGlobal-MT5 5
+INFO  main - Connecting to Telegram ...
+INFO  telethon - Connected!
+INFO  main - Monitoring: [-1001234567890, @GoldSignals]
 INFO  Application startup complete.''')
 
-pdf.info_box('First Run -- Telegram OTP',
-    'The first time Telegram connects, it will prompt for a One-Time Password (OTP) '
-    'sent to your phone. Enter it in the terminal. After that, a session file is saved '
-    'and future starts are automatic.', color=WARN)
+pdf.note('Telegram OTP (first run only)',
+         'First time the Telegram client connects, it sends an OTP to your phone. '
+         'Type the code in the backend terminal. A .session file is then saved and '
+         'future startups are fully automatic -- no OTP needed again.', color=WARN)
 
-pdf.h2('Starting the Frontend')
+pdf.h2('Start Frontend')
 pdf.code('''cd e:\\Prasad\\TeligramCopyear\\frontend
-npm run dev''')
-pdf.body('Open http://localhost:5173 in your browser.')
+npm run dev
+# Open: http://localhost:5173''')
 
-pdf.h2('Stopping the Application')
-pdf.body('Press Ctrl+C in each terminal window to stop the backend and frontend servers.')
+pdf.h2('Kill Stale Backend (Port 8000 In Use)')
+pdf.code('''netstat -ano | findstr :8000
+taskkill /PID <pid_from_above> /F''')
 
-pdf.h2('Auto-Restart on Boot (Optional)')
-pdf.body(
-    'To run the backend automatically on Windows startup, create a batch file or use '
-    'NSSM (Non-Sucking Service Manager) to register it as a Windows service.'
-)
-
-# ==============================================================================
-# 6. USER ACCOUNTS & SAAS SUBSCRIPTION
-# ==============================================================================
+# =============================================================================
+# 6. SIGNAL PARSING ENGINE
+# =============================================================================
 pdf.add_page()
-pdf.h1('6. User Accounts & SaaS Subscription')
-
-pdf.h2('Registration Flow')
-for step in [
-    'User visits the app and clicks "Register"',
-    'Fills in Name, Email, Password and submits',
-    'Account is created but has NO active subscription',
-    'User cannot access any features until admin activates a subscription',
-    'Admin goes to Admin Panel -> Subscriptions -> assigns a package to the user',
-    'User can now log in and use the full application',
-]:
-    pdf.bullet(step)
-
-pdf.h2('Login')
+pdf.h1('6. Signal Parsing Engine  (signal_parser.py)')
 pdf.body(
-    'Navigate to the login page and enter your email and password. '
-    'On success, a JWT token is stored in the browser and used for all API calls. '
-    'The session lasts 7 days (configurable via JWT_EXPIRE_MINUTES in .env).'
+    'The parser handles 20+ real-world Telegram signal formats using Unicode normalisation, '
+    'flexible regex patterns, and multiple fallback strategies. It is channel-keyword-aware: '
+    'each channel can override the default patterns with its own keywords.'
 )
 
-pdf.h2('Admin Account')
-pdf.body(
-    'The admin account is created automatically from the ADMIN_EMAIL and ADMIN_PASSWORD '
-    'values in .env when the backend starts for the first time (or via reset_admin.py). '
-    'The admin bypasses subscription checks and has access to all features including the Admin Panel.'
-)
+pdf.h2('Parsing Pipeline')
+steps = [
+    'Unicode normalisation: Greek/Cyrillic look-alikes -> ASCII, math bold/italic fonts -> plain, superscript digits (TP1) -> TP1',
+    'Close signal detection: "TP HIT", "SL HIT", "all targets", "close all", "book profit" -> action=CLOSE, parsed_ok=False (not executed)',
+    'Symbol extraction: known aliases (GOLD->XAUUSD, BTC->BTCUSD, NASDAQ->NAS100), 6-letter forex fallback',
+    'Action extraction: BUY / SELL variants (BUYNOW, BUY NOW, SELL SHORT, SEEL typo corrected)',
+    'Entry price: patterns "BUY 4560", "@ 4560", "ENTRY: 4560", "NOW 4543", "SELL 4690/4695" (range -> midpoint)',
+    'TP extraction (5 levels): numbered TP1..TP5, bare list "TP 4495 / TP 4500", slash list "TP 4495/4500/4505", comma list "TARGETS 4525, 4530"',
+    'SL extraction: SL / S-L / STOP LOSS / STOP: patterns; pips fallback "100 PIPS" stores sl_pips for later distance calculation',
+    'Custom keyword override: channel fields kw_entry, kw_tp1..kw_tp5, kw_sl replace default patterns when set',
+    'Returns ParsedSignal dataclass with all fields + parsed_ok flag + notes list for debugging',
+]
+for i, s in enumerate(steps, 1):
+    pdf.set_font('Helvetica', 'B', 9.5)
+    pdf.set_text_color(*BRAND)
+    pdf.cell(8, 6, f'{i}.')
+    pdf.set_font('Helvetica', '', 9.5)
+    pdf.set_text_color(*TEXT)
+    pdf.multi_cell(pdf.epw - 8, 6, s)
+    pdf.set_x(pdf.l_margin)
 
-pdf.h2('Subscription Model')
-pdf.body(
-    'The SaaS subscription system works as follows:\n'
-    '1. Admin creates Packages (e.g. "Monthly - 30 days - $29")\n'
-    '2. Users register and are inactive until subscribed\n'
-    '3. Admin assigns a package to a user -- this creates a subscription with start/end dates\n'
-    '4. The system checks for an active subscription on every API call\n'
-    '5. When the subscription expires, access is blocked until renewed\n'
-    '6. Admin can revoke a subscription at any time'
-)
-
-pdf.h2('JWT Authentication')
-pdf.body(
-    'All API endpoints (except /api/auth/login and /api/auth/register) require a valid '
-    'Bearer token in the Authorization header. The React frontend automatically includes '
-    'the token via an Axios interceptor. If the token expires or is invalid, the user is '
-    'automatically redirected to the login page.'
-)
-
-# ==============================================================================
-# 7. ADMIN PANEL
-# ==============================================================================
-pdf.add_page()
-pdf.h1('7. Admin Panel')
-pdf.body('Accessible only to admin users via the "Admin" link in the sidebar.')
-
-pdf.h2('Packages Tab')
-pdf.body('Create and manage subscription packages.')
-pdf.table_row(['Field', 'Description', 'Example'], [40, 90, 44], header=True)
-for row in [
-    ('Name', 'Package display name', 'Monthly Pro'),
-    ('Description', 'Optional description shown to admin', '30-day full access'),
-    ('Duration (days)', 'Number of days the subscription is active', '30'),
-    ('Price ($)', 'For record-keeping (not payment processing)', '29.00'),
-    ('Active', 'Toggle to show/hide from assignment list', 'Yes/No'),
-]:
-    pdf.table_row(row, [40, 90, 44])
-pdf.set_text_color(*TEXT)
-
-pdf.h2('Users Tab')
-pdf.body(
-    'View all registered users with their subscription status. '
-    'Admin can enable/disable user accounts. Admin accounts cannot be disabled.'
-)
-pdf.bullet('Green toggle = user account is active')
-pdf.bullet('Red toggle = user account is disabled (cannot log in)')
-pdf.bullet('Subscription status shows if user has an active subscription and its expiry date')
-
-pdf.h2('Subscriptions Tab')
-pdf.body('Assign packages to users and manage existing subscriptions.')
-pdf.bullet('Select a user from the dropdown')
-pdf.bullet('Select a package from the dropdown')
-pdf.bullet('Click "Assign Subscription" -- this cancels any existing active subscription first')
-pdf.bullet('The subscription starts immediately and ends after the package duration')
-pdf.bullet('Click the X button next to a subscription to revoke it immediately')
-
-# ==============================================================================
-# 8. DASHBOARD
-# ==============================================================================
-pdf.h1('8. Dashboard')
-pdf.body(
-    'The dashboard provides a real-time overview of your trading activity. '
-    'All data auto-refreshes every 10-15 seconds.'
-)
-
-pdf.h2('Statistics Cards')
-pdf.table_row(['Card', 'Data Source', 'Description'], [40, 55, 79], header=True)
-for row in [
-    ('Balance', 'MT5 live', 'Current account balance and equity'),
-    ('Realized P&L', 'MongoDB', 'Sum of profit from all closed trades'),
-    ('Win Rate', 'MongoDB', 'Wins / (Wins + Losses) percentage'),
-    ('Open Trades', 'MongoDB + MT5', 'Count of open trades and live positions'),
-]:
-    pdf.table_row(row, [40, 55, 79])
-pdf.set_text_color(*TEXT)
-
-pdf.h2('Date Range Filter')
-pdf.body(
-    'Filter the Recent Signals section by date range. '
-    'Select a start date and/or end date using the date pickers. '
-    'Click "Clear" to remove the filter.'
-)
-
-pdf.h2('Channel Filter Tabs')
-pdf.body(
-    'If you have more than one Telegram channel configured, filter tabs appear '
-    'above the signals section. Click any channel to see only signals from that channel, '
-    'or "All Channels" to see everything.'
-)
-
-pdf.h2('Live MT5 Positions')
-pdf.body(
-    'Shows all currently open positions directly from MT5 in real time. '
-    'Displays ticket number, symbol, type (BUY/SELL), volume, and live P&L.'
-)
-
-pdf.h2('Recent Signals')
-pdf.body(
-    'Shows the 10 most recent signals received (with optional channel/date filter). '
-    'Each signal card shows the parsed symbol, action, entry/SL/TP levels, '
-    'parse status (OK or FAILED), and current execution status.'
-)
-
-# ==============================================================================
-# 9. SIGNAL PARSING & FORMAT
-# ==============================================================================
-pdf.add_page()
-pdf.h1('9. Signal Parsing & Format')
-
-pdf.h2('Supported Signal Format')
-pdf.body('The parser understands a wide variety of message formats. Example:')
-pdf.code('''GOLD SELL NOW 4506
+pdf.h2('Supported Message Formats -- Examples')
+pdf.code('''-- Format 1: Standard multi-line --
+GOLD SELL NOW 4506
 TP1 4502
 TP2 4498
 TP3 4494
 TP4 4490
 TP5 4486
-SL 4520''')
+SL 4520
 
-pdf.body('Or more compact formats:')
-pdf.code('''XAUUSD BUY @ 1920.50
-Target 1: 1925
-Target 2: 1930
-Stop Loss: 1915''')
+-- Format 2: Compact with @ entry --
+XAUUSD BUY @ 1920.50
+Target 1: 1925  Target 2: 1930  Target 3: 1935
+Stop Loss: 1915
 
-pdf.h2('Parsed Fields')
-pdf.table_row(['Field', 'How Detected', 'Example'], [30, 100, 44], header=True)
-for row in [
-    ('Symbol', 'Looks for known pairs: GOLD, XAUUSD, EURUSD, GBPUSD, etc.', 'GOLD'),
-    ('Action', 'Keywords: BUY, SELL, BUY NOW, SELL NOW', 'SELL'),
-    ('Entry Price', 'Number after BUY/SELL or "@ price" or "entry:" pattern', '4506'),
-    ('SL', 'Keywords: SL, Stop Loss, Stop: followed by a number', '4520'),
-    ('TP1-TP5', 'Keywords: TP1..TP5, Target 1..5, Take Profit followed by number', '4502..4486'),
-]:
-    pdf.table_row(row, [30, 100, 44])
-pdf.set_text_color(*TEXT)
+-- Format 3: Slash-separated TPs --
+EURUSD SELL 1.0850
+TP: 1.0820/1.0790/1.0760
+SL: 1.0880
 
-pdf.h2('Messages That Are Ignored')
-pdf.body('The parser automatically skips:')
-for skip in [
-    'Reply messages (messages replying to another message)',
-    '"TP HIT" announcements (e.g. "TP1 HIT +80 PIPS PROFIT")',
-    '"SL HIT" notifications',
-    'Messages with only text/emojis and no numeric price data',
-    'Messages that cannot be parsed (stored in DB with parsed_ok=False, not executed)',
-]:
-    pdf.bullet(skip)
+-- Format 4: Entry range --
+GBPUSD BUY 1.2690/1.2695
+TP1 1.2720  SL 1.2660
 
-pdf.h2('Symbol Override Mapping')
-pdf.body(
-    'Different brokers use different symbol names. For example, XM broker uses "GOLD" '
-    'instead of "XAUUSD". Configure symbol overrides per channel in Settings:\n'
-    'Format: SOURCE=DESTINATION,SOURCE2=DESTINATION2\n'
-    'Example: XAUUSD=GOLD,XAGUSD=SILVER'
+-- Format 5: Pips SL --
+NAS100 BUY NOW
+TP1 19500  TP2 19600
+SL 150 PIPS''')
+
+pdf.h2('Symbol Alias Map (key examples)')
+pdf.table(
+    ['Signal Text', 'Resolved Symbol', 'Signal Text', 'Resolved Symbol'],
+    [
+        ('GOLD',    'XAUUSD',  'SILVER',   'XAGUSD'),
+        ('BTC',     'BTCUSD',  'ETH',      'ETHUSD'),
+        ('NASDAQ',  'NAS100',  'US30',     'US30'),
+        ('OIL',     'USOIL',   'GAS',      'NATGAS'),
+        ('SP500',   'SPX500',  'DAX',      'GER40'),
+    ],
+    [38, 38, 38, 38]
 )
 
-pdf.h2('Manual Signal Testing')
-pdf.body(
-    'Go to Signals page -> "Test Signal Parser" section. '
-    'Paste any raw signal text to test parsing without executing on MT5, '
-    'or check "Auto-execute trade on MT5" to actually trade it.'
+pdf.h2('ParsedSignal Dataclass Fields')
+pdf.table(
+    ['Field', 'Type', 'Description'],
+    [
+        ('symbol',       'str',            'Resolved broker symbol (e.g. XAUUSD)'),
+        ('action',       'str',            'BUY, SELL, or CLOSE'),
+        ('entry_price',  'float | None',   'Signal entry price (None = market order)'),
+        ('sl',           'float | None',   'Stop-loss price'),
+        ('sl_pips',      'float | None',   'Stop-loss in pips (if price not given)'),
+        ('tp1..tp5',     'float | None',   'Up to 5 take-profit price levels'),
+        ('parsed_ok',    'bool',           'True only if action+symbol both found'),
+        ('notes',        'list[str]',      'Debug notes explaining parsing decisions'),
+    ],
+    [35, 30, 109]
 )
 
-# ==============================================================================
-# 10. TELEGRAM CHANNEL CONFIGURATION
-# ==============================================================================
+pdf.note('Custom Keywords',
+         'If a channel uses non-standard labels (e.g. "ENTRY:" instead of the price after BUY), '
+         'set kw_entry="ENTRY" in the channel settings. The parser then looks for '
+         '"ENTRY: <number>" pattern instead of the default detection logic. '
+         'Leave blank to use built-in patterns. All keywords are case-insensitive.',
+         color=BRAND)
+
+# =============================================================================
+# 7. TELEGRAM SERVICE
+# =============================================================================
 pdf.add_page()
-pdf.h1('10. Telegram Channel Configuration')
-pdf.body('Go to Settings page to add and configure Telegram channels.')
+pdf.h1('7. Telegram Service  (telegram_service.py)')
+pdf.body(
+    'Uses the Telethon library to connect as a Telegram USER account (not a bot). '
+    'This allows monitoring private channels and groups that bots cannot access.'
+)
 
-pdf.h2('Adding a Channel')
-for step in [
-    'Click the "+" button in the Settings page',
-    'Paste the channel t.me link OR username (e.g. @GoldSignals or t.me/GoldSignals)',
-    'The username is auto-extracted from t.me links',
-    'Configure lot size, risk settings, and any custom keywords',
-    'Click "Add Channel" to save',
-    'The channel starts being monitored immediately',
+pdf.h2('Connection & Authentication')
+for b in [
+    'Connects using API_ID + API_HASH + PHONE from .env',
+    'First connection: prompts for OTP sent to phone; saves session to telegram_session.session file',
+    'Subsequent connections: loads session file, no OTP needed',
+    'Session file location: backend/ directory (do NOT commit to git)',
+    'If session is invalid/expired: delete the .session file and restart the backend',
 ]:
-    pdf.bullet(step)
+    pdf.bullet(b)
 
-pdf.h2('Channel Settings Reference')
-pdf.table_row(['Setting', 'Default', 'Description'], [50, 25, 99], header=True)
-settings_ref = [
-    ('Channel Name', 'Auto', 'Display name for this channel in the UI'),
-    ('Telegram ID / Username', 'Required', 'Channel username or numeric ID from Telegram'),
-    ('Lot Size', '0.01', 'Total lot size per signal (split across TP levels)'),
-    ('Risk Percent', '1.0', 'Risk % of balance (reserved for future use)'),
-    ('Use TP1 Only', 'Off', 'If enabled, only the first TP level is traded'),
-    ('Max Trades', '5', 'Maximum concurrent trades from this channel'),
-    ('Trailing SL', 'Off', 'Enable smart trailing stop loss (see Section 12)'),
-    ('Symbol Overrides', 'None', 'Map signal symbols to broker symbols (XAUUSD=GOLD)'),
-    ('Allowed Symbols', 'All', 'Comma-separated whitelist of symbols (blank = all)'),
-    ('Active Toggle', 'On', 'Pause/resume signal processing for this channel'),
+pdf.h2('Channel Monitoring')
+pdf.bullet('set_monitored_channels(ids_and_usernames): updates the watched list at runtime')
+pdf.bullet('Accepts numeric IDs (e.g. -1001234567890) and @usernames (e.g. @GoldSignals)')
+pdf.bullet('Automatically joins public channels so the client receives their messages')
+pdf.bullet('Numeric ID normalisation: -100XXXXXXXXXX, -XXXXXXXXXX, XXXXXXXXXX all match the same channel')
+
+pdf.h2('Message Filtering')
+pdf.bullet('Skips messages shorter than 20 characters')
+pdf.bullet('Skips update messages: "TP1 HIT", "SL HIT", "TP REACHED" etc. (is_update_message() check)')
+pdf.bullet('Skips messages from channels NOT in the monitored list')
+pdf.bullet('Passes raw text + channel metadata (telegram_id, name, username) to on_message callback')
+
+pdf.h2('get_dialogs() Endpoint')
+pdf.body(
+    'Returns all channels/groups the Telegram account is a member of. '
+    'Used in the Connections page to let users pick which channels to monitor '
+    'without needing to know the numeric ID.'
+)
+
+pdf.h2('Key Methods')
+pdf.table(
+    ['Method', 'Description'],
+    [
+        ('start()',                    'Connect to Telegram; register NewMessage event handler'),
+        ('stop()',                     'Disconnect client cleanly'),
+        ('set_monitored_channels(ids)','Update watched channel list; join public channels async'),
+        ('get_dialogs()',              'List all channels/groups with id, name, username, type'),
+        ('set_message_callback(fn)',   'Register the function called on each new message'),
+    ],
+    [68, 106]
+)
+
+# =============================================================================
+# 8. MT5 SERVICE
+# =============================================================================
+pdf.add_page()
+pdf.h1('8. MT5 Service  (mt5_service.py)')
+pdf.body(
+    'Wraps the MetaTrader5 Python package. When the package is not installed '
+    '(non-Windows dev machines), the service runs in DEMO mode with random tickets.'
+)
+
+pdf.h2('Demo Mode')
+pdf.body(
+    'If "import MetaTrader5" fails, the service sets MT5_AVAILABLE=False. '
+    'All methods return realistic dummy data: account balance $10,000, random tickets, '
+    'simulated profits. The rest of the application works identically.'
+)
+
+pdf.h2('Connection')
+pdf.code('''mt5.initialize(login=MT5_LOGIN, password=MT5_PASSWORD, server=MT5_SERVER)
+info = mt5.account_info()
+# Stores: login, server, balance, equity, margin, free_margin, profit, currency, leverage''')
+
+pdf.h2('place_order() -- Market vs Pending Decision')
+pdf.body('The method automatically selects order type based on entry price vs current price:')
+pdf.table(
+    ['Condition', 'Order Type', 'MT5 Action'],
+    [
+        ('No entry price / entry within 5 pips',  'Market',      'TRADE_ACTION_DEAL (immediate fill)'),
+        ('SELL: entry > current bid',              'SELL LIMIT',  'TRADE_ACTION_PENDING at entry'),
+        ('SELL: entry < current bid',              'SELL STOP',   'TRADE_ACTION_PENDING at entry'),
+        ('BUY: entry < current ask',               'BUY LIMIT',   'TRADE_ACTION_PENDING at entry'),
+        ('BUY: entry > current ask',               'BUY STOP',    'TRADE_ACTION_PENDING at entry'),
+    ],
+    [68, 38, 68]
+)
+
+pdf.h2('SL Distance Preservation (Market Orders)')
+pdf.body(
+    'When signal says "BUY at 1920, SL 1910" (100 pip distance) but the market fills at 1921.50, '
+    'the SL is adjusted to 1911.50 to preserve the same 100 pip risk distance from the actual fill price.'
+)
+pdf.code('''sl_distance = abs(entry_price - original_sl)   # = 10.0
+adjusted_sl = fill_price - sl_distance           # BUY: fill - distance
+             # = 1921.50 - 10.0 = 1911.50''')
+
+pdf.h2('_sanitize_stops() -- Prevent Retcode 10016')
+pdf.body(
+    'Each broker sets a minimum stop distance (trade_stops_level in points). '
+    'If SL or TP would violate this, the stop is silently dropped and the order placed without it. '
+    'A warning is logged. You can set the stop manually in MT5 after the order fills.'
+)
+
+pdf.h2('get_open_positions()')
+pdf.body('Returns live MT5 positions with these fields:')
+pdf.table(
+    ['Field', 'Source', 'Description'],
+    [
+        ('ticket',        'p.ticket',        'MT5 position ticket number'),
+        ('symbol',        'p.symbol',        'Trading symbol'),
+        ('type',          'p.type',          'BUY or SELL'),
+        ('volume',        'p.volume',        'Lot size'),
+        ('open_price',    'p.price_open',    'Actual fill price (not signal entry)'),
+        ('current_price', 'p.price_current', 'Live market price'),
+        ('sl',            'p.sl',            'Current stop-loss level'),
+        ('tp',            'p.tp',            'Current take-profit level'),
+        ('profit',        'p.profit',        'Floating P&L in account currency'),
+        ('comment',       'p.comment',       'TG{signal_id[-8:]}-TP{level}'),
+        ('magic',         'p.magic',         'Magic number (20240101 default)'),
+        ('opened_at',     'p.time',          'ISO timestamp of position open'),
+    ],
+    [35, 35, 104]
+)
+
+pdf.h2('Other Key Methods')
+pdf.table(
+    ['Method', 'Description'],
+    [
+        ('close_trade(ticket, symbol, action, lot)',   'Execute opposite DEAL to close position'),
+        ('modify_trade_sl(ticket, symbol, sl, tp)',    'Update SL/TP on open position (TRADE_ACTION_SLTP)'),
+        ('cancel_pending_order(ticket)',               'Remove unfilled pending order (TRADE_ACTION_REMOVE)'),
+        ('get_pending_orders()',                       'List all open pending orders with type names'),
+        ('get_closed_trade_profit(ticket)',            'Sum profit+swap+commission from deal history'),
+        ('get_symbol_info(symbol)',                    'bid, ask, digits, point; auto-tries .a + . + m suffixes'),
+    ],
+    [75, 99]
+)
+
+# =============================================================================
+# 9. TRADE EXECUTION LOGIC
+# =============================================================================
+pdf.add_page()
+pdf.h1('9. Trade Execution Logic  (trade_manager.py / main.py)')
+
+pdf.h2('execute_signal() Flow')
+steps = [
+    'Load signal from database; load associated channel',
+    'Determine lot_size: channel.lot_size or DEFAULT_LOT_SIZE from config',
+    'If action == CLOSE -> delegate to _handle_close()',
+    'Validate parsed_ok and action in (BUY, SELL); skip otherwise',
+    'Resolve broker symbol: check channel symbol_overrides, try suffixes, fallback to parsed symbol',
+    'Build TP list [tp1, tp2, tp3, tp4, tp5] -- filter out None values',
+    'If channel.use_tp1_only: truncate list to [tp1]',
+    'Compute lot_per_tp = lot_size / len(tp_levels), minimum 0.01',
+    'For each TP level: call mt5_service.place_order() with comment "TG{id[-8:]}-TP{i}"',
+    'Insert Trade document with tp_level, status=open/error, mt5_ticket',
+    'Register trade in registry: comment -> {signal_id, tp_level, sl, tp1-5, ...}',
+    'Update signal status to "executed" or "failed"',
 ]
-for row in settings_ref:
-    pdf.table_row(row, [50, 25, 99])
-pdf.set_text_color(*TEXT)
+for i, s in enumerate(steps, 1):
+    pdf.set_font('Helvetica', 'B', 9.5)
+    pdf.set_text_color(*BRAND)
+    pdf.cell(8, 6, f'{i}.')
+    pdf.set_font('Helvetica', '', 9.5)
+    pdf.set_text_color(*TEXT)
+    pdf.multi_cell(pdf.epw - 8, 6, s)
+    pdf.set_x(pdf.l_margin)
 
-pdf.h2('Custom Signal Keywords')
-pdf.body(
-    'If your signal provider uses non-standard keywords, configure custom patterns '
-    'in the "Signal Keywords" section of the channel modal:\n'
-)
-pdf.table_row(['Keyword Field', 'Default Pattern', 'Example Custom Value'], [45, 65, 64], header=True)
-keywords = [
-    ('Entry Keyword', 'BUY/SELL followed by number', 'ENTRY'),
-    ('TP1 Keyword', 'TP1, Target1, Take Profit 1', 'TARGET 1'),
-    ('TP2 Keyword', 'TP2, Target2', 'TARGET 2'),
-    ('TP3 Keyword', 'TP3, Target3', 'T3'),
-    ('TP4 Keyword', 'TP4, Target4', 'T4'),
-    ('TP5 Keyword', 'TP5, Target5', 'T5'),
-    ('SL Keyword', 'SL, Stop Loss, Stop:', 'STOPLOSS'),
-]
-for row in keywords:
-    pdf.table_row(row, [45, 65, 64])
-pdf.set_text_color(*TEXT)
-
-pdf.info_box('How Custom Keywords Work',
-    'When a custom keyword is set (e.g. TP1 = "TARGET 1"), the parser looks for the '
-    'pattern "TARGET 1: <number>" in the message. Leave blank to use the default '
-    'built-in patterns. Custom keywords are case-insensitive.', color=BRAND)
-
-pdf.h2('Finding Your Channel\'s Telegram ID')
-pdf.body('Three ways to get the channel/group ID:')
-pdf.bullet('Forward a message from the channel to @userinfobot on Telegram')
-pdf.bullet('Use the Telegram dialogs endpoint: GET /api/telegram/dialogs -- lists all your groups')
-pdf.bullet('The app auto-detects and updates numeric IDs when a message arrives from a username-matched channel')
-
-# ==============================================================================
-# 11. TRADE EXECUTION LOGIC
-# ==============================================================================
-pdf.add_page()
-pdf.h1('11. Trade Execution Logic')
-
-pdf.h2('Market Order vs Pending Order')
-pdf.body(
-    'The system automatically decides between a market order and a pending order '
-    'based on the signal entry price vs current market price:'
-)
-pdf.table_row(['Condition', 'Order Type', 'Behavior'], [65, 45, 64], header=True)
-for row in [
-    ('No entry price in signal', 'Market Order', 'Executes at current bid/ask immediately'),
-    ('Entry price within 5 pips of market', 'Market Order', 'Executes at current price'),
-    ('SELL: entry > current bid', 'SELL LIMIT', 'Waits for price to rise to entry, then sells'),
-    ('SELL: entry < current bid', 'SELL STOP', 'Sells when price drops to entry (breakout)'),
-    ('BUY: entry < current ask', 'BUY LIMIT', 'Waits for price to drop to entry, then buys'),
-    ('BUY: entry > current ask', 'BUY STOP', 'Buys when price rises to entry (breakout)'),
-]:
-    pdf.table_row(row, [65, 45, 64])
-pdf.set_text_color(*TEXT)
-
-pdf.h2('Multi-TP Lot Splitting')
-pdf.body(
-    'When a signal has multiple TP levels, the lot size is split equally:\n'
-    'Example: Lot size = 0.10, Signal has TP1, TP2, TP3\n'
-    '-> 3 trades opened: 0.033 lots each, targeting TP1, TP2, TP3 respectively\n\n'
-    'If "Use TP1 Only" is enabled, only one trade is opened with the full lot size at TP1.'
-)
-
-pdf.h2('SL Adjustment on Market Orders')
-pdf.body(
-    'When a market order fills at a different price than the signal entry price '
-    '(e.g. signal says BUY 1920 but market fills at 1921.50), '
-    'the SL is automatically adjusted to preserve the same pip distance:\n'
-    'Signal: BUY 1920, SL 1910 -> 100 pip distance\n'
-    'Fill price: 1921.50 -> Adjusted SL: 1911.50 (still 100 pips away)'
-)
-
-pdf.h2('Invalid Stop Prevention (Retcode 10016)')
-pdf.body(
-    'Each broker has a minimum stop distance from the current price. '
-    'If SL or TP would violate this, the system drops the invalid stop to prevent '
-    'the "Invalid stops" error from MT5. The order is placed without SL/TP in that case, '
-    'and you can set it manually in MT5 afterward.'
-)
-
-pdf.h2('Position Sync (Every 10 Seconds)')
-pdf.body('A background task runs every 10 seconds and:')
-for item in [
-    'Fetches all open trades from MongoDB with mt5_ticket set',
-    'Fetches live positions from MT5',
-    'Updates floating P&L for all open trades',
-    'Marks trades as "closed" if they no longer appear in MT5 positions',
-    'Gets final realized profit from MT5 deal history for closed trades',
-    'Triggers trailing SL logic for any TP-level trades that closed in profit',
-    'Broadcasts a WebSocket update to the frontend',
-]:
-    pdf.bullet(item)
-
-# ==============================================================================
-# 12. TRAILING STOP LOSS
-# ==============================================================================
-pdf.add_page()
-pdf.h1('12. Trailing Stop Loss (Smart)')
-
-pdf.h2('How to Enable')
-pdf.bullet('Go to Settings page')
-pdf.bullet('Click Edit on the channel')
-pdf.bullet('Toggle "Trailing SL" to ON')
-pdf.bullet('Save the channel')
-
-pdf.h2('How It Works')
-pdf.body(
-    'The trailing SL is signal-based (not pip-based). It moves the SL on remaining '
-    'open trades each time a TP-level trade from the same signal closes in profit:'
-)
-pdf.table_row(['Event', 'New SL for Remaining Trades', 'Effect'], [40, 55, 79], header=True)
-for row in [
-    ('TP1 trade closes in profit', 'Entry Price', 'Breakeven -- cannot lose money now'),
-    ('TP2 trade closes in profit', 'TP1 Price', 'Locks in TP1 profit minimum'),
-    ('TP3 trade closes in profit', 'TP2 Price', 'Locks in TP2 profit minimum'),
-    ('TP4 trade closes in profit', 'TP3 Price', 'Locks in TP3 profit minimum'),
-    ('TP5 (last trade)', 'N/A', 'No remaining trades to modify'),
-]:
-    pdf.table_row(row, [40, 55, 79])
-pdf.set_text_color(*TEXT)
-
-pdf.h2('Example with GOLD SELL Signal')
+pdf.h2('Multi-TP Lot Splitting Example')
 pdf.code('''Signal: GOLD SELL NOW 4506
 TP1=4502  TP2=4498  TP3=4494  TP4=4490  TP5=4486
-SL=4520
+Channel lot_size = 0.10
 
-5 trades opened: sell 0.002 lots each at TP1, TP2, TP3, TP4, TP5
+lot_per_tp = 0.10 / 5 = 0.020 (rounded, min 0.01)
 
---- When TP1 (4502) is hit ---
-TP1 trade closes with profit (+$0.80)
-Remaining trades (TP2, TP3, TP4, TP5):  SL: 4520 -> 4506 (entry)
-Result: Cannot lose on remaining trades
+Trade 1: SELL 0.020 lots, TP=4502, comment="TGf92c7f8c-TP1"
+Trade 2: SELL 0.020 lots, TP=4498, comment="TGf92c7f8c-TP2"
+Trade 3: SELL 0.020 lots, TP=4494, comment="TGf92c7f8c-TP3"
+Trade 4: SELL 0.020 lots, TP=4490, comment="TGf92c7f8c-TP4"
+Trade 5: SELL 0.020 lots, TP=4486, comment="TGf92c7f8c-TP5"''')
 
---- When TP2 (4498) is hit ---
-TP2 trade closes with profit (+$1.60)
-Remaining trades (TP3, TP4, TP5):  SL: 4506 -> 4502 (TP1)
-Result: Minimum +$0.80 profit locked per remaining trade
+pdf.h2('Symbol Resolution')
+pdf.code('''def _resolve_broker_symbol(parsed_symbol, channel):
+    # 1. Check channel.symbol_overrides (e.g. "XAUUSD=GOLD,XAGUSD=SILVER")
+    # 2. Try base symbol (XAUUSD)
+    # 3. Try suffixes: XAUUSDm, XAUUSD.a, XAUUSD+
+    # 4. Fall back to parsed_symbol unchanged''')
 
---- When TP3 (4494) is hit ---
-TP3 trade closes with profit (+$2.40)
-Remaining trades (TP4, TP5):  SL: 4502 -> 4498 (TP2)
-Result: Minimum +$1.60 profit locked per remaining trade''')
-
-pdf.info_box('Important',
-    'Trailing SL is per-channel. Only trades from signals received on channels with '
-    '"Trailing SL" enabled will have their SL moved automatically. '
-    'Multiple trades from different signals are tracked independently.', color=ACCENT)
-
-# ==============================================================================
-# 13. TRADES PAGE
-# ==============================================================================
-pdf.add_page()
-pdf.h1('13. Trades Page')
-
-pdf.h2('Data Sources')
+pdf.h2('CLOSE Signal Handling')
 pdf.body(
-    'The Trades page uses two data sources to ensure accuracy:'
+    'When signal action == CLOSE, the system finds all open DB trades for the symbol '
+    'and calls mt5_service.close_trade() for each one. This flattens all positions '
+    'in that symbol regardless of which TP level they were targeting.'
 )
-pdf.bullet('Open tab: Live data from MT5 directly -- shows actual fill price, real SL/TP, and live P&L. Refreshes every 5 seconds.')
-pdf.bullet('Closed tab: Historical data from MongoDB -- shows closed trades with realized profit and close time.')
-pdf.bullet('Errors tab: Failed trade attempts with MT5 error messages.')
 
-pdf.h2('Filter Options')
-pdf.bullet('Status filter: Open / Closed / Errors / All')
-pdf.bullet('Channel filter: Filter by specific Telegram channel (when multiple channels exist)')
-pdf.bullet('Date range: Filter closed trades by open date (start date to end date)')
-
-pdf.h2('Closing Trades')
-pdf.bullet('Individual close: Click the "Close" button on any open position row')
-pdf.bullet('Close all: Click the "Close All (N)" button in the header to close all open positions')
-pdf.bullet('Both actions execute a market close order on MT5 immediately')
-
-pdf.h2('Pending Orders Table')
+# =============================================================================
+# 10. TRAILING STOP-LOSS
+# =============================================================================
+pdf.add_page()
+pdf.h1('10. Trailing Stop-Loss  (Registry-Based)')
 pdf.body(
-    'If there are MT5 pending orders (from signals where entry price differed from market), '
-    'they appear in a separate "MT5 Pending Orders" table above the main trades table. '
-    'Each row has a "Cancel" button to remove the pending order from MT5.'
+    'The trailing SL is signal-based, not pip-based. When a TP-level trade closes in profit, '
+    'the SL of all remaining sibling trades (same signal, still open) is automatically moved '
+    'to lock in progressively more profit. The system uses a persistent registry so this '
+    'logic survives backend restarts.'
+)
+
+pdf.h2('How to Enable')
+pdf.bullet('Go to Settings page -> Edit channel -> Toggle "Trailing SL" to ON -> Save')
+pdf.bullet('Only channels with trailing_sl=True will have their trades tracked')
+
+pdf.h2('SL Movement Rules')
+pdf.table(
+    ['Event (TP that closed)', 'New SL for Remaining Trades', 'Result'],
+    [
+        ('TP1 hit', 'Entry Price',  'Breakeven -- guaranteed no loss on remaining trades'),
+        ('TP2 hit', 'TP1 Price',   'Locks in at least TP1 profit per remaining trade'),
+        ('TP3 hit', 'TP2 Price',   'Locks in at least TP2 profit per remaining trade'),
+        ('TP4 hit', 'TP3 Price',   'Locks in at least TP3 profit per remaining trade'),
+        ('TP5 hit', 'N/A',         'Last trade -- no siblings left to modify'),
+    ],
+    [42, 42, 90]
+)
+
+pdf.h2('Registry Design')
+pdf.body(
+    'Each trade is registered in registry.json (or DB) keyed by its MT5 comment string. '
+    'The registry entry stores: signal_id, channel_id, tp_level, entry_price, sl, tp1-tp5. '
+    'This design allows the backend to recover full signal context after a restart, '
+    'preventing loss of trailing SL state when the server is restarted.'
+)
+
+pdf.h2('Signal Isolation')
+pdf.body(
+    'The system matches siblings by EXACT signal_id. This prevents cross-contamination '
+    'when two different signals are open on the same symbol simultaneously. '
+    'Each signal manages only its own TP-level trades.'
+)
+
+pdf.h2('Step-by-Step Example (GOLD SELL)')
+pdf.code('''Signal:  GOLD SELL @ 4506  SL 4520  TP1=4502 TP2=4498 TP3=4494 TP4=4490 TP5=4486
+5 trades opened, each 0.002 lots, SL=4520 on all
+
+--- Price drops to 4502 -> TP1 trade closes (profit +$0.40) ---
+Siblings remaining: TP2, TP3, TP4, TP5 (still open)
+Action: modify_trade_sl(SL -> 4506) on TP2, TP3, TP4, TP5
+Effect: SL moved from 4520 to ENTRY (4506) = breakeven
+
+--- Price drops to 4498 -> TP2 trade closes (profit +$0.80) ---
+Siblings remaining: TP3, TP4, TP5
+Action: modify_trade_sl(SL -> 4502) on TP3, TP4, TP5
+Effect: SL locked at TP1 = minimum profit guaranteed
+
+--- Price drops to 4494 -> TP3 trade closes (profit +$1.20) ---
+Siblings remaining: TP4, TP5
+Action: modify_trade_sl(SL -> 4498) on TP4, TP5
+Effect: SL locked at TP2 = even more profit locked in''')
+
+# =============================================================================
+# 11. POSITION SYNC LOOP
+# =============================================================================
+pdf.add_page()
+pdf.h1('11. Position Sync Loop  (main.py: _sync_positions)')
+pdf.body('Runs every 10 seconds as a background asyncio task. Keeps DB in sync with live MT5 state.')
+
+pdf.h2('Sync Steps')
+steps = [
+    'Skip if MT5 not connected',
+    'Load all open trades from DB where mt5_ticket is not null',
+    'Fetch live positions from MT5 -> set of live_tickets',
+    'Build live_profit dict: ticket -> current P&L',
+    'Pending order fill detection: for positions whose ticket is not in DB, '
+    'match by comment string (comment contains last 8 chars of signal_id). '
+    'If matched, update DB trade ticket to the new position ticket',
+    'For each DB open trade: if ticket in live_tickets -> update floating P&L if changed',
+    'For each DB open trade: if ticket NOT in live_tickets -> trade closed; '
+    'retrieve final profit from _profit_cache or MT5 deal history; '
+    'mark status=closed, set closed_at timestamp',
+    'Collect trades that closed in profit this cycle -> sort by tp_level',
+    'For each such trade: if channel.trailing_sl -> call _apply_trailing_sl()',
+    'Broadcast "positions_updated" WebSocket event if any changes detected',
+]
+for i, s in enumerate(steps, 1):
+    pdf.set_font('Helvetica', 'B', 9.5)
+    pdf.set_text_color(*BRAND)
+    pdf.cell(8, 6, f'{i}.')
+    pdf.set_font('Helvetica', '', 9.5)
+    pdf.set_text_color(*TEXT)
+    pdf.multi_cell(pdf.epw - 8, 6, s)
+    pdf.set_x(pdf.l_margin)
+
+pdf.h2('Pending Order Ticket Matching')
+pdf.body(
+    'When MT5 fills a pending order, the position ticket is often the same as the order ticket. '
+    'However, some brokers assign a new ticket for the position. The sync loop handles this by '
+    'scanning positions whose tickets are not in the DB, and matching them to untracked DB trades '
+    'by looking for the trade ticket number in the position comment string.'
+)
+
+pdf.h2('Profit Cache')
+pdf.body(
+    '_profit_cache (dict) stores the last known P&L for each ticket. '
+    'When a position disappears from MT5 live positions, the cache provides the final '
+    'P&L before it is confirmed via deal history. This prevents showing $0 profit briefly.'
+)
+
+pdf.h2('Stale Pending Order Cleanup')
+pdf.body(
+    'A separate loop runs every 60 seconds. Any pending orders older than 30 minutes '
+    'that were placed by the copier (identified by comment starting with "TG") are '
+    'automatically cancelled. This prevents zombie orders from accumulating.'
+)
+
+# =============================================================================
+# 12. CHANNEL CONFIGURATION
+# =============================================================================
+pdf.add_page()
+pdf.h1('12. Channel Configuration  (Settings Page)')
+
+pdf.h2('All Channel Settings')
+pdf.table(
+    ['Setting', 'Default', 'Description'],
+    [
+        ('Name',             'auto-detected', 'Display label in UI'),
+        ('Telegram ID',      'required',      'Numeric ID (-1001234567890) or @username'),
+        ('Lot Size',         '0.01',          'Total lots per signal (split across TPs)'),
+        ('Max TPs',          '5',             'Maximum number of TP levels to trade'),
+        ('Default SL Pips',  '0',             'Fallback SL distance if signal has no SL price'),
+        ('Trailing SL',      'off',           'Enable signal-based trailing stop-loss'),
+        ('Use TP1 Only',     'off',           'Trade only first TP with full lot size'),
+        ('Symbol Overrides', 'none',          'Map signal symbols: XAUUSD=GOLD,XAGUSD=SILVER'),
+        ('Allowed Symbols',  'all',           'Whitelist symbols (blank = accept all)'),
+        ('Active',           'on',            'Toggle signal processing on/off'),
+        ('kw_entry',         'built-in',      'Custom keyword for entry price extraction'),
+        ('kw_tp1..kw_tp5',   'built-in',      'Custom keywords for TP1 through TP5'),
+        ('kw_sl',            'built-in',      'Custom keyword for stop-loss extraction'),
+    ],
+    [45, 30, 99]
+)
+
+pdf.h2('Finding a Channel Telegram ID')
+pdf.bullet('Forward a message from the channel to @userinfobot on Telegram')
+pdf.bullet('Use GET /api/telegram/dialogs -- lists all groups the account is in with numeric IDs')
+pdf.bullet('The app auto-updates the numeric ID when a message arrives from a username-matched channel')
+
+pdf.h2('Symbol Override Format')
+pdf.code('''# In channel settings -> Symbol Overrides field:
+XAUUSD=GOLD,XAGUSD=SILVER,BTCUSD=Bitcoin
+
+# Means: when signal says XAUUSD, place order on GOLD
+# Multiple overrides separated by commas
+# Left side = what the signal says, right side = broker symbol''')
+
+pdf.h2('Adding a Channel')
+for s in [
+    'Settings page -> click + Add Channel button',
+    'Paste the t.me link OR @username OR numeric ID',
+    'Set lot size, configure any overrides',
+    'Click Save -> channel starts being monitored immediately',
+    'Toggle the active switch to pause/resume without deleting',
+]:
+    pdf.bullet(s)
+
+# =============================================================================
+# 13-14. FRONTEND PAGES
+# =============================================================================
+pdf.add_page()
+pdf.h1('13. Frontend -- Dashboard Page')
+pdf.body('Real-time overview. Data auto-refreshes every 10-15 seconds. WebSocket invalidates cache on events.')
+
+pdf.h2('Stat Cards')
+pdf.table(
+    ['Card', 'Data Source', 'Description'],
+    [
+        ('Balance / Equity',  'MT5 live',     'Account balance and equity from MT5'),
+        ('Realized P&L',      'MongoDB',      'Sum of profit from all closed trades'),
+        ('Floating P&L',      'MT5 live',     'Sum of current profit from open positions'),
+        ('Win Rate',          'MongoDB',      'Closed wins / (wins + losses) x 100%'),
+        ('Open Trades',       'MongoDB+MT5',  'Count of open DB trades and MT5 positions'),
+    ],
+    [42, 38, 94]
+)
+
+pdf.h2('Date Range Filter')
+pdf.body('Filter stat cards and recent signals by date range. Uses start_date/end_date query params sent to backend.')
+
+pdf.h2('Live MT5 Positions Table')
+pdf.body('Pulls from GET /api/mt5/positions every 5 seconds. Shows actual fill prices from MT5, not signal prices.')
+
+pdf.h2('Recent Signals')
+pdf.body('Last 10 signals, filtered by channel and date. Each shown as a SignalCard with symbol, action, entry/SL/TPs.')
+
+pdf.h1('14. Frontend -- Signals Page')
+
+pdf.h2('Manual Signal Tester')
+pdf.bullet('Paste any raw signal text into the textarea')
+pdf.bullet('Parser response shows extracted fields (symbol, action, entry, SL, TPs)')
+pdf.bullet('Check "Auto-execute" to send the trade to MT5 live')
+pdf.bullet('Sample signal button fills in a GOLD SELL example')
+
+pdf.h2('Status Tabs with Counts')
+for t in ['All', 'Pending (parsed but not executed)', 'Needs SL (parsed_ok but no SL)', 'Executed', 'Failed', 'Skipped']:
+    pdf.bullet(t)
+
+pdf.h2('Date Range + Channel Filter')
+pdf.body('Filter signals by received date and by specific Telegram channel. Params sent as query string to /api/signals.')
+
+# =============================================================================
+# 15-16. MORE FRONTEND
+# =============================================================================
+pdf.add_page()
+pdf.h1('15. Frontend -- Trades Page')
+
+pdf.h2('Three Tabs')
+pdf.table(
+    ['Tab', 'Data Source', 'Refresh', 'Description'],
+    [
+        ('Open',    'GET /api/mt5/positions',     '5 sec',     'Live MT5 positions -- real fill price, live P&L'),
+        ('Pending', 'GET /api/mt5/pending-orders','on demand', 'Unfilled pending orders from MT5'),
+        ('History', 'MongoDB trades (closed)',    '15 sec',    'Closed trades with realized profit'),
+    ],
+    [25, 60, 25, 64]
 )
 
 pdf.h2('Statistics Bar')
-pdf.table_row(['Stat', 'Description'], [50, 124], header=True)
-for row in [
-    ('Open (MT5)', 'Live count of open positions from MT5'),
-    ('Closed (DB)', 'Total closed trades in the database'),
-    ('Win Rate', 'Wins / (Wins + Losses) x 100%'),
-    ('Realized P&L', 'Sum of profit from all closed trades with known profit'),
-    ('Floating P&L', 'Sum of current profit from all live open positions'),
-]:
-    pdf.table_row(row, [50, 124])
-pdf.set_text_color(*TEXT)
+pdf.bullet('Open (MT5): count of live positions')
+pdf.bullet('Closed (DB): total closed trades in database')
+pdf.bullet('Win Rate: wins / (wins+losses) percentage')
+pdf.bullet('Realized P&L: sum of all closed trade profits')
+pdf.bullet('Floating P&L: sum of current profit on open positions')
 
-# ==============================================================================
-# 14. MT5 CONNECTION & ACCOUNT
-# ==============================================================================
-pdf.h1('14. MT5 Connection & Account')
+pdf.h2('Actions')
+pdf.bullet('Close button per row: closes single position at market price')
+pdf.bullet('Close All (N) button: confirms then closes all open positions')
+pdf.bullet('Cancel button on pending orders: removes unfilled order from MT5')
 
-pdf.h2('Connection Status')
-pdf.body(
-    'MT5 connection status is shown in the sidebar (green = connected, red = offline). '
-    'The account balance, equity and P&L are shown at the bottom of the sidebar and '
-    'update every 10 seconds.'
-)
+pdf.h1('16. Frontend -- Settings Page')
 
-pdf.h2('Reconnecting MT5')
-pdf.body('If MT5 disconnects, use the Connect button in the sidebar or call the API:')
-pdf.code('POST /api/mt5/connect')
+pdf.h2('Channel Cards')
+pdf.body('Each channel shows: name, telegram ID, lot size, active/paused indicator, trailing SL badge, TP1-only badge.')
 
-pdf.h2('Magic Number')
-pdf.body(
-    'All trades placed by the copier use the magic number from .env (default: 20240101). '
-    'This lets you identify copier trades in MT5 and set up separate risk management. '
-    'The magic number is also used to filter positions when listing live positions.'
-)
+pdf.h2('Channel Modal')
+pdf.body('Opens on Add or Edit. Fields: Name, Telegram ID, Lot Size, Max TPs, Default SL Pips, Symbol Overrides, toggles for Trailing SL and TP1 Only.')
 
-# ==============================================================================
-# 15. WEBSOCKET REAL-TIME UPDATES
-# ==============================================================================
-pdf.h1('15. WebSocket Real-Time Updates')
+pdf.h2('Keyword Overrides (Collapsible)')
+pdf.body('Expandable section at bottom of modal with inputs for kw_entry, kw_tp1-5, kw_sl. Leave blank to use built-in patterns.')
 
-pdf.body(
-    'The frontend connects to ws://localhost:8000/ws for live updates. '
-    'No page refresh needed -- data updates automatically.'
-)
-pdf.table_row(['Event', 'Triggered When', 'Frontend Action'], [40, 70, 64], header=True)
-for row in [
-    ('new_signal', 'Telegram message received', 'Refreshes signal list'),
-    ('signal_executed', 'Trade(s) placed on MT5', 'Refreshes signals + stats'),
-    ('positions_updated', 'Sync cycle detects changes', 'Refreshes trades + stats'),
-    ('telegram_connected', 'Telegram connects/disconnects', 'Updates status in sidebar'),
-]:
-    pdf.table_row(row, [40, 70, 64])
-pdf.set_text_color(*TEXT)
+pdf.h1('17. Frontend -- Connections Page')
 
-# ==============================================================================
-# 16. SECURITY
-# ==============================================================================
+pdf.h2('MT5 Section')
+pdf.bullet('Inputs: Login, Password, Server')
+pdf.bullet('Save & Connect button calls PUT /api/settings then POST /api/mt5/connect')
+pdf.bullet('Shows account number and balance when connected (green badge)')
+
+pdf.h2('Telegram Section')
+pdf.bullet('Inputs: API ID, API Hash, Phone Number')
+pdf.bullet('Instructions link to my.telegram.org for credentials')
+pdf.bullet('Orange warning banner: "First connection will prompt for OTP in backend terminal"')
+pdf.bullet('Shows monitored channel count when connected')
+
+# =============================================================================
+# 18. WEBSOCKET
+# =============================================================================
 pdf.add_page()
-pdf.h1('16. Security & Authentication')
+pdf.h1('18. WebSocket Real-Time Updates')
+pdf.body('Frontend connects to ws://localhost:8000/ws. No polling needed -- data updates automatically.')
+
+pdf.table(
+    ['Event', 'Triggered When', 'Frontend Reaction'],
+    [
+        ('new_signal',          'Telegram message received + parsed',    'Invalidate signals query cache'),
+        ('signal_executed',     'Trade(s) placed on MT5',                'Invalidate signals + stats + trades'),
+        ('positions_updated',   'Sync loop detects any change',          'Invalidate trades + stats + dashboard'),
+        ('telegram_connected',  'Telegram client connects/disconnects',  'Update status in sidebar'),
+        ('trailing_sl_applied', 'Trailing SL moved on a trade',          'Show notification; invalidate trades'),
+        ('signal_needs_sl',     'Signal parsed but no SL found',         'Show SL input modal in sidebar'),
+    ],
+    [45, 65, 64]
+)
+
+pdf.h2('WebSocket Manager (websocket_manager.py)')
+pdf.body('Simple manager that holds a list of active WebSocket connections and broadcasts JSON messages to all of them. Auto-removes disconnected clients on next broadcast.')
+
+# =============================================================================
+# 19. SAAS ARCHITECTURE
+# =============================================================================
+pdf.h1('19. SaaS Architecture (MongoDB)')
+pdf.body('The SaaS version uses MongoDB + Beanie ODM instead of JSON files. Adds multi-user support with JWT auth and subscription management.')
+
+pdf.h2('MongoDB Collections (Beanie Documents)')
+pdf.table(
+    ['Collection', 'Key Fields', 'Purpose'],
+    [
+        ('users',         'email, hashed_password, is_admin, is_active',      'User accounts'),
+        ('packages',      'name, days, price, is_active',                     'Subscription tiers'),
+        ('subscriptions', 'user_id, package_id, start_date, end_date, status','User access periods'),
+        ('channels',      'user_id, telegram_id, username, lot_size, ...',    'Per-user channel config'),
+        ('signals',       'channel_id, user_id, symbol, action, entry, ...',  'Received signals'),
+        ('trades',        'signal_id, user_id, mt5_ticket, tp_level, ...',    'Executed MT5 trades'),
+    ],
+    [32, 72, 70]
+)
+
+pdf.h2('Authentication Flow')
+for s in [
+    'User POSTs to /api/auth/register -> hashed password stored, JWT returned',
+    'User POSTs to /api/auth/login -> verify bcrypt hash, return JWT access token',
+    'All subsequent requests: Authorization: Bearer <token> header',
+    'get_current_user() dependency decodes JWT, loads User from DB',
+    'require_subscription() dependency checks for active Subscription document',
+    'Admin users bypass require_subscription() completely',
+    'Token expiry: 7 days default (JWT_EXPIRE_MINUTES=10080)',
+]:
+    pdf.bullet(s)
+
+pdf.h2('Beanie Version Compatibility')
+pdf.note('Important Version Pin',
+         'Use Beanie >=1.26.0,<2.0.0 with Motor 3.7.1. '
+         'Beanie 2.x requires Motor features (append_metadata) not yet available in Motor 3.7.1, '
+         'causing TypeError on startup. Pin in requirements.txt: "beanie>=1.26.0,<2.0.0"',
+         color=DANGER)
+
+# =============================================================================
+# 20. ADMIN PANEL
+# =============================================================================
+pdf.add_page()
+pdf.h1('20. Admin Panel  (Admin.jsx + routers/admin.py)')
+pdf.body('Accessible only to admin users. Three tabs: Packages, Users, Subscriptions.')
+
+pdf.h2('Packages Tab')
+pdf.table(
+    ['Field', 'Type', 'Example'],
+    [
+        ('Name',        'text',    'Monthly Pro'),
+        ('Description', 'text',    '30-day full access'),
+        ('Days',        'integer', '30'),
+        ('Price ($)',   'decimal', '29.00'),
+        ('Active',      'toggle',  'Yes -- shows in subscription assignment dropdown'),
+    ],
+    [40, 30, 104]
+)
+
+pdf.h2('Users Tab')
+pdf.bullet('View all registered users with email, name, subscription status, expiry date')
+pdf.bullet('Toggle account active/inactive (disabled users cannot log in)')
+pdf.bullet('Admin accounts cannot be disabled through this toggle')
+pdf.bullet('Subscription status shown as: Active (until date), Expired, or None')
+
+pdf.h2('Subscriptions Tab')
+pdf.bullet('Select user from dropdown -> select package -> click Assign Subscription')
+pdf.bullet('This cancels any existing active subscription and creates a new one immediately')
+pdf.bullet('Subscription start = today, end = today + package.days')
+pdf.bullet('Click X button to revoke a subscription immediately (status -> cancelled)')
+
+pdf.h2('Admin API Endpoints (all require require_admin)')
+pdf.table(
+    ['Method', 'Path', 'Description'],
+    [
+        ('GET',    '/api/admin/packages',            'List all packages'),
+        ('POST',   '/api/admin/packages',            'Create new package'),
+        ('PATCH',  '/api/admin/packages/{id}',       'Update package fields'),
+        ('DELETE', '/api/admin/packages/{id}',       'Delete package'),
+        ('GET',    '/api/admin/users',               'List all users with subscription status'),
+        ('PATCH',  '/api/admin/users/{id}/toggle',   'Toggle user active/inactive'),
+        ('GET',    '/api/admin/subscriptions',       'List all subscriptions'),
+        ('POST',   '/api/admin/subscriptions',       'Assign package to user'),
+        ('DELETE', '/api/admin/subscriptions/{id}',  'Revoke subscription'),
+    ],
+    [18, 68, 88]
+)
+
+# =============================================================================
+# 21. SECURITY
+# =============================================================================
+pdf.add_page()
+pdf.h1('21. Security & Authentication')
 
 pdf.h2('JWT Bearer Tokens')
-pdf.body(
-    'All API endpoints require a valid JWT token (except login and register). '
-    'Tokens are signed with JWT_SECRET_KEY from .env using HS256 algorithm. '
-    'Default expiry is 7 days (JWT_EXPIRE_MINUTES=10080).'
-)
+pdf.bullet('Algorithm: HS256, signed with JWT_SECRET_KEY from .env')
+pdf.bullet('All protected endpoints use get_current_user() FastAPI dependency')
+pdf.bullet('Token included automatically via Axios request interceptor in frontend')
+pdf.bullet('401 response auto-redirects to /login, except for /auth/ routes (prevents login loop)')
+pdf.bullet('Default expiry: 7 days (10080 minutes). Change JWT_EXPIRE_MINUTES for shorter sessions.')
 
 pdf.h2('Password Security')
-pdf.body('Passwords are hashed using bcrypt with a random salt before storage in MongoDB. Plain text passwords are never stored.')
+pdf.bullet('Stored as bcrypt hash with random salt (cost factor 12)')
+pdf.bullet('Plain text password never stored or logged')
+pdf.bullet('bcrypt used directly (not passlib) to avoid Python 3.13 / bcrypt 5.x compatibility issue')
 
 pdf.h2('Subscription Guard')
 pdf.body(
-    'Every protected endpoint checks for an active subscription before processing the request. '
-    'Admin users bypass the subscription check. Non-admin users without an active subscription '
-    'receive a 403 Forbidden response.'
+    'require_subscription() dependency runs on every protected endpoint. '
+    'It checks for a Subscription document with status=active and end_date > now. '
+    'Admin users are returned immediately without the subscription check.'
 )
 
-pdf.h2('Production Security Recommendations')
+pdf.h2('MT5 Comment Format (Security)')
+pdf.body(
+    'MT5 order comments are limited to 32 characters and must be alphanumeric/hyphen. '
+    'The system uses "TG" + last 8 chars of MongoDB ObjectId + "-TP" + level. '
+    'Example: "TGf92c7f8c-TP1" (14 chars). This avoids the MT5 "Invalid comment" error '
+    'that occurred when using full 24-char ObjectIds.'
+)
+
+pdf.h2('Production Security Checklist')
 for rec in [
     'Change ADMIN_PASSWORD to a strong password before deploying',
-    'Change JWT_SECRET_KEY to a random 64-character string',
-    'Use HTTPS (reverse proxy with nginx + Let\'s Encrypt)',
-    'Restrict MongoDB Atlas network access to your server IP instead of 0.0.0.0/0',
-    'Never commit .env to git (add it to .gitignore)',
-    'Set JWT_EXPIRE_MINUTES to a shorter value (e.g. 1440 = 1 day) for production',
+    'Change JWT_SECRET_KEY to a random 64-character hex string',
+    'Set JWT_EXPIRE_MINUTES=1440 (1 day) for tighter session control',
+    'Use HTTPS: set up nginx reverse proxy with Let\'s Encrypt SSL',
+    'Restrict MongoDB Atlas network access to your server IP (not 0.0.0.0/0)',
+    'Never commit .env to git -- verify .gitignore includes .env',
+    'Delete or rotate the Telegram .session file if the account changes',
+    'Set MAGIC_NUMBER to a unique value if running multiple copier instances',
 ]:
     pdf.bullet(rec)
 
-# ==============================================================================
-# 17. TROUBLESHOOTING
-# ==============================================================================
-pdf.h1('17. Troubleshooting')
+# =============================================================================
+# 22. API REFERENCE
+# =============================================================================
+pdf.add_page()
+pdf.h1('22. Complete API Reference')
+pdf.body('Base URL: http://localhost:8000/api  |  All endpoints except /auth/* require Bearer token.')
+
+pdf.h2('Authentication')
+pdf.table(
+    ['Method', 'Path', 'Auth', 'Description'],
+    [
+        ('POST', '/auth/register', 'No',  'Create account {name, email, password}'),
+        ('POST', '/auth/login',    'No',  'Login {email, password} -> returns JWT token'),
+        ('GET',  '/auth/me',       'Yes', 'Current user profile'),
+    ],
+    [18, 60, 14, 82]
+)
+
+pdf.h2('Channels')
+pdf.table(
+    ['Method', 'Path', 'Auth', 'Description'],
+    [
+        ('GET',    '/channels/',      'Sub', 'List channels (user-scoped; admin sees all)'),
+        ('POST',   '/channels/',      'Sub', 'Create channel'),
+        ('PATCH',  '/channels/{id}',  'Sub', 'Update channel settings'),
+        ('DELETE', '/channels/{id}',  'Sub', 'Delete channel'),
+        ('POST',   '/channels/{id}/toggle', 'Sub', 'Toggle active/paused'),
+    ],
+    [18, 60, 14, 82]
+)
+
+pdf.h2('Signals')
+pdf.table(
+    ['Method', 'Path', 'Auth', 'Description'],
+    [
+        ('GET',  '/signals/',            'Sub', 'List signals; params: limit, channel_id, start_date, end_date'),
+        ('POST', '/signals/manual',      'Sub', 'Parse + optionally execute manual signal text'),
+        ('POST', '/signals/{id}/execute','Sub', 'Execute a pending signal'),
+        ('POST', '/signals/{id}/set-sl', 'Sub', 'Set SL from pips value, then execute signal'),
+    ],
+    [18, 60, 14, 82]
+)
+
+pdf.h2('Trades')
+pdf.table(
+    ['Method', 'Path', 'Auth', 'Description'],
+    [
+        ('GET',    '/trades/',                'Sub', 'List trades; params: status, channel_id, start_date, end_date'),
+        ('GET',    '/trades/stats',           'Sub', 'Aggregate stats: win_rate, total_pnl, floating_pnl, wins, losses'),
+        ('POST',   '/trades/{id}/close',      'Sub', 'Close open trade by DB id'),
+        ('POST',   '/trades/close-all',       'Sub', 'Close all user open trades'),
+        ('DELETE', '/trades/pending/{ticket}','Sub', 'Cancel MT5 pending order by ticket'),
+    ],
+    [18, 60, 14, 82]
+)
+
+pdf.h2('MT5')
+pdf.table(
+    ['Method', 'Path', 'Auth', 'Description'],
+    [
+        ('GET',    '/mt5/account',             'Sub', 'Connection status + account info (balance, equity, etc.)'),
+        ('POST',   '/mt5/connect',             'Sub', 'Trigger MT5 reconnection'),
+        ('GET',    '/mt5/positions',           'Sub', 'Live open positions from MT5'),
+        ('GET',    '/mt5/pending-orders',      'Sub', 'Unfilled pending orders from MT5'),
+        ('DELETE', '/mt5/pending-orders/{ticket}','Sub', 'Cancel specific pending order'),
+    ],
+    [18, 65, 14, 77]
+)
+
+pdf.h2('Telegram')
+pdf.table(
+    ['Method', 'Path', 'Auth', 'Description'],
+    [
+        ('GET', '/telegram/status',  'Sub', 'Connection status + monitored channel count'),
+        ('GET', '/telegram/dialogs', 'Sub', 'List all channels/groups account is in'),
+    ],
+    [18, 55, 14, 87]
+)
+
+pdf.h2('Admin (require_admin)')
+pdf.table(
+    ['Method', 'Path', 'Description'],
+    [
+        ('GET/POST',   '/admin/packages',            'List or create subscription packages'),
+        ('PATCH/DEL',  '/admin/packages/{id}',       'Update or delete a package'),
+        ('GET',        '/admin/users',               'All users with subscription status'),
+        ('PATCH',      '/admin/users/{id}/toggle',   'Enable/disable user account'),
+        ('GET/POST',   '/admin/subscriptions',       'List subscriptions or assign one'),
+        ('DELETE',     '/admin/subscriptions/{id}',  'Revoke subscription'),
+    ],
+    [28, 68, 78]
+)
+
+pdf.h2('WebSocket')
+pdf.code('''ws://localhost:8000/ws
+
+# Message format:
+{"type": "new_signal",        "data": {id, symbol, action, channel, parsed_ok}}
+{"type": "signal_executed",   "data": {id, success, trades, broker_symbol}}
+{"type": "positions_updated", "data": {open: N}}
+{"type": "telegram_connected","data": {connected: true/false}}
+{"type": "trailing_sl_applied","data": {ticket, new_sl, tp_level}}
+{"type": "signal_needs_sl",   "data": {signal_id, symbol, action}}''')
+
+# =============================================================================
+# 23. TROUBLESHOOTING
+# =============================================================================
+pdf.add_page()
+pdf.h1('23. Troubleshooting')
 
 issues = [
-    ('Login fails with "Login failed"',
-     'Backend may not be running. Start it with uvicorn. Check that reset_admin.py was run at least once. Verify ADMIN_EMAIL/ADMIN_PASSWORD in .env have no surrounding quotes.'),
+    ('Login fails -- "Login failed" or 401 error',
+     'Backend may not be running. Ensure uvicorn is started. Run reset_admin.py at least once. '
+     'Check .env ADMIN_EMAIL and ADMIN_PASSWORD have no surrounding quotes or extra spaces.'),
+
     ('MT5 Error Retcode 10016 (Invalid stops)',
-     'Broker has a minimum stop distance. The system automatically drops SL/TP that violate this. Check backend logs for "omitting SL/TP" messages.'),
-    ('MT5 Error: Invalid "comment" argument',
-     'Comment string too long or contains invalid characters. The system now uses the last 8 chars of the signal ID. Should not occur with current code.'),
+     'Broker minimum stop distance exceeded. The system auto-drops invalid SL/TP and logs '
+     '"omitting SL/TP" warnings. Set the stop manually in MT5 after the order fills.'),
+
+    ('MT5 Error: Invalid comment argument',
+     'Comment too long or contains invalid chars. Current code uses "TG{id[-8:]}-TP{i}" '
+     '(14 chars max, alphanumeric + hyphen). Should not occur with current code version.'),
+
     ('Telegram OTP prompt blocks startup',
-     'First run only. Enter the OTP in the terminal. Session is saved -- future startups are automatic.'),
+     'Expected on first run. Type the OTP sent to your phone in the backend terminal. '
+     'Session is saved; future restarts are fully automatic.'),
+
     ('Channel not found / signals not executing',
-     'The channel telegram_id must match exactly. Use the Telegram dialogs endpoint (GET /api/telegram/dialogs) to find the correct ID. The app auto-updates numeric IDs.'),
-    ('Trades show wrong entry price',
-     'Normal -- the DB stores the signal entry price. For accurate fill prices, use the Open tab in Trades which pulls from MT5 directly.'),
-    ('beanie.odm error on startup',
-     'Version mismatch. Run: pip install "beanie>=1.26.0,<2.0.0". Beanie 2.x requires motor features not yet available.'),
-    ('Port 8000 already in use',
-     'Kill the old process: netstat -ano | findstr :8000, then taskkill /PID <pid> /F'),
-    ('MongoDB connection timeout',
-     'Check MONGODB_URL in .env. Ensure @ in password is encoded as %40. Check MongoDB Atlas network access allows your IP.'),
-    ('Frontend shows blank page',
-     'Check browser console for errors. Ensure npm install was run. The backend must be running before refreshing protected pages.'),
+     'Check the telegram_id in Settings matches exactly. Use GET /api/telegram/dialogs '
+     'to find the correct numeric ID. The app auto-updates IDs when a message arrives '
+     'from a username-matched channel.'),
+
+    ('Trades show signal entry price instead of fill price',
+     'The DB stores the signal entry price at order creation time. '
+     'For accurate fill prices, use the Open tab in Trades page which pulls directly from MT5.'),
+
+    ('beanie TypeError "append_metadata does not exist"',
+     'Beanie 2.x is installed but Motor 3.7.1 is not compatible with it. '
+     'Fix: pip install "beanie>=1.26.0,<2.0.0"'),
+
+    ('Port 8000 already in use (WinError 10013)',
+     'Old backend process is still running. '
+     'Run: netstat -ano | findstr :8000  then  taskkill /PID <pid> /F'),
+
+    ('MongoDB connection timeout / AuthenticationFailed',
+     'Check MONGODB_URL in .env. Encode @ in password as %40. '
+     'Verify MongoDB Atlas network access allows your current IP.'),
+
+    ('Frontend shows blank / Cannot GET /',
+     'Run npm install in frontend/. Ensure backend is running before opening protected routes. '
+     'Check browser console for 401 errors indicating auth issues.'),
+
+    ('Trailing SL not moving',
+     'Check: (1) Channel has trailing_sl=True in Settings. '
+     '(2) Signal had TP levels parsed. '
+     '(3) A TP-level trade actually closed IN PROFIT (loss closures do not trigger trailing SL).'),
+
+    ('Signal parsed_ok=False, no trade executed',
+     'Open the Signals page and look at the signal card notes field for parser debug output. '
+     'Common causes: no symbol found, no BUY/SELL keyword, signal is a "TP HIT" update message.'),
 ]
 
-for i, (problem, solution) in enumerate(issues):
-    pdf.set_fill_color(*LIGHT_BG)
-    pdf.set_font('Helvetica', 'B', 10)
-    pdf.set_text_color(*WARN)
+for problem, solution in issues:
     y = pdf.get_y()
-    pdf.rect(18, y, 174, 7, 'F')
-    pdf.cell(174, 7, f'  Problem: {problem}', new_x=XPos.LMARGIN, new_y=YPos.NEXT)
-    pdf.set_font('Helvetica', '', 9)
+    pdf.set_fill_color(255, 252, 240)
+    pdf.set_font('Helvetica', 'B', 9.5)
+    pdf.set_text_color(*WARN)
+    pdf.set_x(pdf.l_margin)
+    pdf.cell(3, 6, '')
+    pdf.multi_cell(pdf.epw, 6, f'Problem: {problem}')
+    pdf.set_font('Helvetica', '', 9.5)
     pdf.set_text_color(*TEXT)
-    pdf.set_x(22)
-    pdf.multi_cell(168, 5.5, f'Solution: {solution}')
-    pdf.ln(2)
+    pdf.set_x(pdf.l_margin + 4)
+    pdf.multi_cell(pdf.epw - 4, 5.5, f'Solution: {solution}')
+    pdf.set_draw_color(*WARN)
+    pdf.set_line_width(2)
+    pdf.line(pdf.l_margin, y, pdf.l_margin, pdf.get_y())
+    pdf.set_line_width(0.2)
+    pdf.ln(3)
 
-# -- Final page ----------------------------------------------------------------
+# =============================================================================
+# BACK COVER
+# =============================================================================
 pdf.add_page()
 pdf.set_fill_color(*BRAND)
-pdf.rect(0, 100, 210, 100, 'F')
-pdf.set_font('Helvetica', 'B', 18)
-pdf.set_text_color(*WHITE)
-pdf.set_y(118)
-pdf.cell(210, 12, 'TG -> MT5 Signal Copier', align='C', new_x=XPos.LMARGIN, new_y=YPos.NEXT)
-pdf.set_font('Helvetica', '', 12)
-pdf.cell(210, 8, 'Documentation Complete', align='C', new_x=XPos.LMARGIN, new_y=YPos.NEXT)
-pdf.set_font('Helvetica', '', 10)
-pdf.set_y(148)
-pdf.cell(210, 8, f'Version 2.0  |  {datetime.now().strftime("%B %Y")}', align='C')
+pdf.rect(0, 80, 210, 137, 'F')
+pdf.set_fill_color(*DARK)
+pdf.rect(0, 80, 210, 12, 'F')
 
-# -- Save ----------------------------------------------------------------------
+pdf.set_y(110)
+pdf.set_font('Helvetica', 'B', 20)
+pdf.set_text_color(*WHITE)
+pdf.cell(210, 12, 'TG -> MT5 Signal Copier', align='C', new_x=XPos.LMARGIN, new_y=YPos.NEXT)
+pdf.set_font('Helvetica', '', 11)
+pdf.set_y(130)
+pdf.cell(210, 8, 'Complete Technical Documentation', align='C', new_x=XPos.LMARGIN, new_y=YPos.NEXT)
+pdf.set_font('Helvetica', '', 9)
+pdf.set_text_color(200, 200, 255)
+pdf.set_y(150)
+pdf.cell(210, 7, 'FastAPI  +  React  +  MongoDB  +  MetaTrader 5  +  Telegram', align='C', new_x=XPos.LMARGIN, new_y=YPos.NEXT)
+pdf.set_y(168)
+pdf.cell(210, 7, f'Version 2.0  |  {datetime.now().strftime("%B %Y")}', align='C')
+
+# =============================================================================
 out = 'TG_MT5_Copier_Documentation.pdf'
 pdf.output(out)
-print(f'PDF saved: {out}')
+print(f'PDF generated: {out}  ({len(open(out,"rb").read())//1024} KB)')

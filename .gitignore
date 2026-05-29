@@ -46,9 +46,14 @@ frontend/build/
 Thumbs.db
 desktop.ini
 
-# MongoDB
+# SQLite / old DB files
 *.db
 *.sqlite3
+
+# PyInstaller build output
+backend/build/
+backend/dist/
+backend/*.spec
 
 # Claude internal
 .claude/
