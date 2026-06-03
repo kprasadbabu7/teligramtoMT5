@@ -6,6 +6,7 @@ import { Plus, Pencil, Trash2, XCircle } from 'lucide-react'
 const EMPTY = {
   name: '', telegram_id: '', username: '',
   is_active: true, lot_size: 0.01, trailing_sl: false,
+  trailing_sl_version: 'new',
   use_tp1_only: false, max_tps: 5, default_sl_pips: 0,
   allowed_symbols: '', symbol_overrides: '',
   kw_entry: '', kw_tp1: '', kw_tp2: '',
@@ -31,7 +32,10 @@ function Toggle({ checked, onChange, disabled }) {
 }
 
 function ChannelModal({ initial, onClose, onSave, saving }) {
-  const [form, setForm] = useState(initial ? { ...initial } : { ...EMPTY })
+  const [form, setForm] = useState(initial
+    ? { ...EMPTY, ...initial }   // EMPTY fills missing fields (e.g. trailing_sl_version) before spreading saved data
+    : { ...EMPTY }
+  )
   const [showKw, setShowKw] = useState(false)
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }))
 
@@ -86,11 +90,58 @@ function ChannelModal({ initial, onClose, onSave, saving }) {
             <input className="input w-full" placeholder="XAUUSD=GOLD,BTCUSD=BTCUSD+"
               value={form.symbol_overrides} onChange={e => set('symbol_overrides', e.target.value)} />
           </div>
+          {/* Trailing SL toggle + version selector */}
+          <div className="rounded-lg border border-dark-600 p-3 space-y-3">
+            <div className="flex items-center justify-between">
+              <div>
+                <span className="text-sm font-medium text-white">Trailing Stop Loss</span>
+                <p className="text-xs text-gray-500 mt-0.5">
+                  {form.trailing_sl ? 'Enabled — select version below' : 'Disabled — use default SL from signal'}
+                </p>
+              </div>
+              <Toggle checked={form.trailing_sl} onChange={v => set('trailing_sl', v)} />
+            </div>
+
+            {form.trailing_sl && (
+              <div className="border-t border-dark-600 pt-3 space-y-2">
+                {[
+                  {
+                    value: 'new',
+                    label: 'New Version',
+                    desc: 'Staged SL steps + runner position with auto-trailing after last TP',
+                  },
+                  {
+                    value: 'old',
+                    label: 'Old Version',
+                    desc: 'Simple SL step: TP1→entry, TP2→TP1, TP3→TP2 … no runner trailing',
+                  },
+                ].map(({ value, label, desc }) => (
+                  <label
+                    key={value}
+                    className={`flex items-start gap-3 p-2.5 rounded-lg cursor-pointer border transition-colors
+                      ${form.trailing_sl_version === value
+                        ? 'border-brand-500 bg-brand-500/10'
+                        : 'border-dark-600 hover:border-dark-500'}`}
+                  >
+                    <input
+                      type="radio"
+                      name="trailing_sl_version"
+                      value={value}
+                      checked={form.trailing_sl_version === value}
+                      onChange={() => set('trailing_sl_version', value)}
+                      className="mt-0.5 accent-indigo-500"
+                    />
+                    <div>
+                      <div className="text-sm font-medium text-white">{label}</div>
+                      <div className="text-xs text-gray-400 mt-0.5">{desc}</div>
+                    </div>
+                  </label>
+                ))}
+              </div>
+            )}
+          </div>
+
           <div className="flex gap-6 flex-wrap">
-            <label className="flex items-center gap-2 text-sm text-gray-300 cursor-pointer">
-              <input type="checkbox" checked={form.trailing_sl} onChange={e => set('trailing_sl', e.target.checked)} />
-              Trailing SL
-            </label>
             <label className="flex items-center gap-2 text-sm text-gray-300 cursor-pointer">
               <input type="checkbox" checked={form.use_tp1_only} onChange={e => set('use_tp1_only', e.target.checked)} />
               TP1 Only
@@ -188,7 +239,11 @@ export default function Settings() {
                   <div className="font-medium text-white truncate">{ch.name}</div>
                   <div className="text-xs text-gray-400 font-mono">
                     @{ch.username || ch.telegram_id} · {ch.lot_size} lot
-                    {ch.trailing_sl && <span className="ml-2 text-brand-400">· Trailing SL</span>}
+                    {ch.trailing_sl && (
+                      <span className="ml-2 text-brand-400">
+                        · Trailing SL {ch.trailing_sl_version === 'old' ? '(old)' : '(new)'}
+                      </span>
+                    )}
                     {ch.use_tp1_only && <span className="ml-2 text-amber-400">· TP1 only</span>}
                     {ch.default_sl_pips > 0 && <span className="ml-2 text-orange-400">· SL {ch.default_sl_pips}pip default</span>}
                   </div>

@@ -166,6 +166,8 @@ class MT5Service:
 
         mt5.symbol_select(symbol, True)
         tick = mt5.symbol_info_tick(symbol)
+        if tick is None:
+            return {"success": False, "error": f"No tick data for {symbol} — market may be closed or symbol not subscribed"}
 
         is_buy = order_type.upper() == "BUY"
         current_price = tick.ask if is_buy else tick.bid

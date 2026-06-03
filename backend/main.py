@@ -40,6 +40,7 @@ CHANNELS_FILE  = DATA_DIR / "channels.json"
 SETTINGS_FILE  = DATA_DIR / "settings.json"
 SIGNALS_FILE   = DATA_DIR / "signals.json"
 REGISTRY_FILE  = DATA_DIR / "registry.json"
+RUNNERS_FILE   = DATA_DIR / "runners.json"
 
 # ── JSON helpers ───────────────────────────────────────────────────────────────
 def _read(path: Path, default):
@@ -95,11 +96,13 @@ def append_signal(sig: dict) -> dict:
     _save_signals(sigs)
     return sig
 
-def update_signal_status(signal_id: str, status: str):
+def update_signal_status(signal_id: str, status: str, error_msg: str = ""):
     sigs = load_signals()
     for s in sigs:
         if s["id"] == signal_id:
             s["status"] = status
+            if error_msg:
+                s["error_msg"] = error_msg
             break
     _save_signals(sigs)
 
@@ -152,6 +155,7 @@ def _register_trade(
     tp_level: int,
     telegram_message_id: Optional[int],
     symbol: str,
+    action: str = "BUY",
     entry_price: Optional[float] = None,
     sl: Optional[float] = None,
     tp1: Optional[float] = None,
@@ -166,8 +170,8 @@ def _register_trade(
         "tp_level":            tp_level,
         "telegram_message_id": telegram_message_id,
         "symbol":              symbol,
+        "action":              action,
         "ts":                  datetime.utcnow().isoformat(),
-        # Store signal prices so trailing SL works even after signals.json purge
         "entry_price":         entry_price,
         "sl":                  sl,
         "tp1":                 tp1,
@@ -179,16 +183,42 @@ def _register_trade(
     _save_registry()
 
 
+# ── Runner positions (last surviving trade from a signal group) ────────────────
+# Key: MT5 ticket (int).  Value: {signal_id, action, distance, symbol, channel_id}
+# Persisted to runners.json so trailing continues after backend restart.
+_runner_positions: dict[int, dict] = {}
+
+
+def _load_runners():
+    raw = _read(RUNNERS_FILE, {})
+    for k, v in raw.items():
+        try:
+            _runner_positions[int(k)] = v
+        except (ValueError, TypeError):
+            pass
+
+
+def _save_runners():
+    _write(RUNNERS_FILE, {str(k): v for k, v in _runner_positions.items()})
+
+
 # ── Trailing SL ────────────────────────────────────────────────────────────────
 _prev_tickets: set[int] = set()
 _ticket_comments: dict[int, str] = {}
 
 async def _apply_trailing_sl(closed_ticket: int, open_positions: list[dict]):
     """
-    Called when a TG-tagged position closes and siblings still exist (= TP hit, not SL).
-    Moves SL on all sibling positions: TP1 hit → SL to entry, TP2 hit → SL to TP1, etc.
-    Isolation guarantee: only positions from the SAME signal (same group + same message)
-    are touched, even if multiple groups have open XAUUSD trades simultaneously.
+    Staged position management triggered when a TP-level trade closes.
+
+    Rules:
+      TP1 hit  → move all remaining SLs to entry (breakeven)
+      TP2 hit  → move all remaining SLs to TP1
+      TP(N) hit → move all remaining SLs to TP(N-1)
+
+    When only 1 sibling remains after the SL move, it becomes a runner:
+      Trailing distance = |TP(hit) - TP(hit-1)|   (absolute, same for BUY and SELL)
+      BUY  runner: SL trails at (current_price - distance), only moves up
+      SELL runner: SL trails at (current_price + distance), only moves down
     """
     comment = _ticket_comments.get(closed_ticket, "")
     if not comment or "-TP" not in comment:
@@ -198,16 +228,14 @@ async def _apply_trailing_sl(closed_ticket: int, open_positions: list[dict]):
     # ── Resolve signal identity ────────────────────────────────────────────────
     reg = _signal_registry.get(comment)
     if reg:
-        signal_id  = reg["signal_id"]
-        channel_id = reg["channel_id"]
-        tp_level   = reg["tp_level"]
-        tg_msg_id  = reg.get("telegram_message_id")
-        logger.info(
-            f"Trailing SL: #{closed_ticket} [{comment}] "
-            f"signal={signal_id[-8:]} channel={channel_id} msg={tg_msg_id} TP{tp_level}"
-        )
+        signal_id   = reg["signal_id"]
+        channel_id  = reg["channel_id"]
+        tp_level    = reg["tp_level"]
+        tg_msg_id   = reg.get("telegram_message_id")
+        entry_price = reg.get("entry_price")
+        action      = reg.get("action", "BUY")
+        tp_values   = [reg.get(f"tp{i}") for i in range(1, 6)]
     else:
-        # Fallback for trades placed before registry existed (backward-compat)
         parts = comment.split("-TP")
         if len(parts) != 2:
             return
@@ -221,14 +249,17 @@ async def _apply_trailing_sl(closed_ticket: int, open_positions: list[dict]):
             None,
         )
         if not sig:
-            logger.warning(f"Trailing SL: prefix '{signal_prefix}' not in registry and signal expired — skipping")
+            logger.warning(f"Trailing SL: prefix '{signal_prefix}' not found — skipping")
             return
-        signal_id  = sig["id"]
-        channel_id = sig.get("channel_id")
-        tg_msg_id  = sig.get("telegram_message_id")
-        logger.info(f"Trailing SL: #{closed_ticket} [{comment}] (registry miss, fallback) TP{tp_level}")
+        signal_id   = sig["id"]
+        channel_id  = sig.get("channel_id")
+        tg_msg_id   = sig.get("telegram_message_id")
+        entry_price = sig.get("entry_price")
+        action      = sig.get("action", "BUY")
+        tp_values   = [sig.get(f"tp{i}") for i in range(1, 6)]
+        reg         = None
 
-    # ── Channel trailing_sl gate ───────────────────────────────────────────────
+    # ── Channel gate ──────────────────────────────────────────────────────────
     channel = next((c for c in load_channels() if c["id"] == channel_id), None) if channel_id else None
     if channel_id and not channel:
         logger.warning(f"Trailing SL: channel {channel_id} not found — skipping")
@@ -236,77 +267,173 @@ async def _apply_trailing_sl(closed_ticket: int, open_positions: list[dict]):
     if channel and not channel.get("trailing_sl", False):
         logger.info(f"Trailing SL: channel '{channel.get('name')}' trailing_sl=False — skipping")
         return
-    # channel is None when channel_id was null (pre-fix trades) — apply trailing SL anyway
 
-    # ── New SL price (registry-first, signals.json fallback) ──────────────────
-    # Prefer registry prices — available even after signals.json 24hr purge
-    if reg and reg.get("entry_price") is not None:
-        reg_tp_values = [reg.get(f"tp{i}") for i in range(1, 6)]
-        entry_price   = reg.get("entry_price")
-    else:
-        signal = next((s for s in load_signals() if s["id"] == signal_id), None)
-        if not signal:
-            logger.warning(f"Trailing SL: signal {signal_id[-8:]} not in registry prices or signals.json — skipping")
-            return
-        reg_tp_values = [signal.get(f"tp{i}") for i in range(1, 6)]
-        entry_price   = signal.get("entry_price")
+    channel_name = channel.get("name", "?") if channel else "?"
 
+    # ── Determine new SL price ─────────────────────────────────────────────────
+    # TP1 hit → SL to entry (breakeven)
+    # TP(N) hit → SL to TP(N-1)
     if tp_level == 1:
         new_sl = entry_price
     elif 2 <= tp_level <= 5:
-        new_sl = reg_tp_values[tp_level - 2]
+        new_sl = tp_values[tp_level - 2]   # TP(N-1)
     else:
-        logger.warning(f"Trailing SL: TP level {tp_level} out of range")
+        logger.warning(f"Trailing SL: TP level {tp_level} out of range — skipping")
         return
 
     if not new_sl:
-        logger.warning(f"Trailing SL: no SL value for TP{tp_level} (entry={signal.get('entry_price')} tps={tp_values})")
+        logger.warning(
+            f"Trailing SL: cannot determine new SL for TP{tp_level} hit "
+            f"(entry={entry_price}, tps={[t for t in tp_values if t]})"
+        )
         return
 
-    # ── Find sibling positions (registry-based = exact group+signal isolation) ──
+    # ── Find sibling positions ─────────────────────────────────────────────────
     if reg:
-        # Primary: match by signal_id in registry — only this group's signal trades
         siblings = [
             p for p in open_positions
             if _signal_registry.get(p.get("comment", ""), {}).get("signal_id") == signal_id
-            and p["ticket"] != closed_ticket
         ]
     else:
-        # Fallback: comment-prefix match (backward-compat)
         signal_prefix = comment.split("-TP")[0]
         siblings = [
             p for p in open_positions
-            if p.get("comment", "").startswith(signal_prefix) and p["ticket"] != closed_ticket
+            if p.get("comment", "").startswith(signal_prefix)
         ]
 
     logger.info(
-        f"Trailing SL: TP{tp_level} hit → new_sl={new_sl} "
-        f"channel='{channel.get('name')}' signal={signal_id[-8:]} "
-        f"msg_id={tg_msg_id} — updating {len(siblings)} sibling(s)"
+        f"Trailing SL: TP{tp_level} hit | new_sl={new_sl} | "
+        f"channel='{channel_name}' | signal={signal_id[-8:]} | "
+        f"{len(siblings)} sibling(s) remaining"
     )
 
+    # ── Move SL on all siblings ────────────────────────────────────────────────
     updated = 0
     for pos in siblings:
+        current_sl = pos.get("sl") or 0
+        # Only update if the new SL is more favourable (never widen it)
+        if action == "BUY" and current_sl and new_sl <= current_sl:
+            logger.info(f"  #{pos['ticket']} BUY SL already better ({current_sl} >= {new_sl}) — skip")
+            continue
+        if action == "SELL" and current_sl and new_sl >= current_sl:
+            logger.info(f"  #{pos['ticket']} SELL SL already better ({current_sl} <= {new_sl}) — skip")
+            continue
+
         r = mt5_service.modify_trade_sl(pos["ticket"], pos["symbol"], new_sl, pos.get("tp"))
         if r["success"]:
             updated += 1
-            logger.info(f"  #{pos['ticket']} [{pos.get('comment','')}] SL → {new_sl} ✓")
+            logger.info(f"  #{pos['ticket']} [{pos.get('comment','')}] SL {current_sl} -> {new_sl} OK")
         else:
             logger.warning(f"  #{pos['ticket']} SL update FAILED: {r.get('error')}")
 
+    # ── Promote to runner if only 1 sibling left (new version only) ──────────────
+    trailing_version = channel.get("trailing_sl_version", "new") if channel else "new"
+    if trailing_version == "new" and len(siblings) == 1:
+        runner_pos    = siblings[0]
+        runner_ticket = runner_pos["ticket"]
+
+        # Trailing distance = |TP(hit) - TP(hit-1)|
+        curr_tp = tp_values[tp_level - 1] if tp_level >= 1 else None   # TP just hit
+        prev_tp = tp_values[tp_level - 2] if tp_level >= 2 else entry_price  # one before
+
+        if curr_tp and prev_tp:
+            distance = abs(curr_tp - prev_tp)
+        else:
+            distance = 10.0   # sensible fallback
+
+        _runner_positions[runner_ticket] = {
+            "signal_id":  signal_id,
+            "channel_id": channel_id,
+            "action":     action,
+            "distance":   distance,
+            "symbol":     runner_pos["symbol"],
+        }
+        _save_runners()
+        logger.info(
+            f"Runner activated: #{runner_ticket} [{runner_pos.get('comment','')}] "
+            f"action={action} distance={distance} [version=new]"
+        )
+        await ws_mgr.broadcast("runner_activated", {
+            "ticket":   runner_ticket,
+            "symbol":   runner_pos["symbol"],
+            "action":   action,
+            "distance": distance,
+        })
+    elif trailing_version == "old":
+        logger.info(f"Trailing SL [old version]: SL moved on {updated} sibling(s), no runner promotion")
+
     if updated > 0:
         await ws_mgr.broadcast("trailing_sl_applied", {
-            "ticket":              closed_ticket,
-            "new_sl":              new_sl,
-            "tp_level":            tp_level,
-            "channel_id":          channel_id,
-            "channel_name":        channel.get("name", ""),
-            "signal_id":           signal_id,
-            "telegram_message_id": tg_msg_id,
-            "updated_count":       updated,
+            "ticket":        closed_ticket,
+            "new_sl":        new_sl,
+            "tp_level":      tp_level,
+            "channel_id":    channel_id,
+            "channel_name":  channel_name,
+            "signal_id":     signal_id,
+            "updated_count": updated,
         })
     else:
         logger.warning(f"Trailing SL: 0 siblings updated for signal {signal_id[-8:]}")
+
+
+async def _trail_runners(current: dict):
+    """
+    Called every sync cycle.  For each active runner position, trail the SL
+    based on current market price and the pre-calculated distance.
+
+    BUY  runner: new_sl = current_price - distance  (only moves up)
+    SELL runner: new_sl = current_price + distance  (only moves down)
+    """
+    if not _runner_positions:
+        return
+
+    # Remove stale runners (position closed since last cycle)
+    stale = [t for t in list(_runner_positions) if t not in current]
+    for t in stale:
+        logger.info(f"Runner #{t} closed — removing from runner list")
+        del _runner_positions[t]
+    if stale:
+        _save_runners()
+
+    for ticket, runner in list(_runner_positions.items()):
+        pos = current.get(ticket)
+        if not pos:
+            continue
+
+        current_price = pos.get("current_price") or 0
+        current_sl    = pos.get("sl") or 0
+        distance      = runner["distance"]
+        action        = runner["action"]
+        symbol        = runner["symbol"]
+
+        sym_info = mt5_service.get_symbol_info(symbol)
+        digits   = sym_info.get("digits", 5) if sym_info else 5
+
+        if action == "BUY":
+            new_sl = round(current_price - distance, digits)
+            if current_sl and new_sl <= current_sl:
+                continue   # SL already at or above this level — no improvement
+        else:  # SELL
+            new_sl = round(current_price + distance, digits)
+            if current_sl and new_sl >= current_sl:
+                continue   # SL already at or below this level — no improvement
+
+        r = mt5_service.modify_trade_sl(ticket, symbol, new_sl, pos.get("tp"))
+        if r["success"]:
+            logger.info(
+                f"Runner #{ticket} {action} trailing: "
+                f"price={current_price} SL {current_sl} -> {new_sl} (dist={distance})"
+            )
+            await ws_mgr.broadcast("runner_trailing", {
+                "ticket":   ticket,
+                "symbol":   symbol,
+                "action":   action,
+                "new_sl":   new_sl,
+                "price":    current_price,
+                "distance": distance,
+            })
+        else:
+            logger.warning(f"Runner #{ticket} SL update failed: {r.get('error')}")
 
 # ── Position sync loop ─────────────────────────────────────────────────────────
 async def _sync_positions():
@@ -364,6 +491,9 @@ async def _sync_positions():
 
             await ws_mgr.broadcast("positions_updated", {"open": len(current_set)})
 
+        # Trail runner positions every cycle (not just when something closes)
+        await _trail_runners(current)
+
         _prev_tickets = current_set
     except Exception as e:
         logger.error(f"Sync error: {e}", exc_info=True)
@@ -418,11 +548,11 @@ async def _cancel_stale_pending_orders():
 async def _sync_loop():
     _stale_tick = 0
     while True:
-        await asyncio.sleep(10)
+        await asyncio.sleep(3)
         await _sync_positions()
         await _check_telegram_alive()
         _stale_tick += 1
-        if _stale_tick >= 6:      # every 60 s (6 × 10 s)
+        if _stale_tick >= 20:     # every 60 s (20 × 3 s)
             _stale_tick = 0
             await _cancel_stale_pending_orders()
 
@@ -524,20 +654,34 @@ async def execute_signal(signal: dict) -> dict:
     signal_id = signal["id"]
     placed = 0
 
+    is_new_trailing = (
+        channel and channel.get("trailing_sl") and
+        channel.get("trailing_sl_version", "new") == "new"
+    )
+    last_tp_index = len(tp_values)
+
+    last_error = ""
     for i, tp in enumerate(tp_values, 1):
         trade_comment = f"TG{signal_id[-8:]}-TP{i}"
-        result = mt5_service.place_order(
-            symbol=broker_symbol,
-            order_type=signal["action"],
-            lot_size=lot_per_tp,
-            entry_price=signal.get("entry_price"),
-            sl=signal.get("sl"),
-            tp=tp,
-            comment=trade_comment,
-        )
+        # Last position in new trailing SL mode has no TP — it becomes a runner
+        order_tp = None if (is_new_trailing and i == last_tp_index) else tp
+        try:
+            result = mt5_service.place_order(
+                symbol=broker_symbol,
+                order_type=signal["action"],
+                lot_size=lot_per_tp,
+                entry_price=signal.get("entry_price"),
+                sl=signal.get("sl"),
+                tp=order_tp,
+                comment=trade_comment,
+            )
+        except Exception as exc:
+            last_error = str(exc)
+            logger.error(f"Trade exception TP{i}: {exc}", exc_info=True)
+            continue
+
         if result["success"]:
             placed += 1
-            # Register this trade for explicit per-group isolation in trailing SL
             _register_trade(
                 comment=trade_comment,
                 signal_id=signal_id,
@@ -545,6 +689,7 @@ async def execute_signal(signal: dict) -> dict:
                 tp_level=i,
                 telegram_message_id=signal.get("telegram_message_id"),
                 symbol=broker_symbol,
+                action=signal.get("action", "BUY"),
                 entry_price=signal.get("entry_price"),
                 sl=signal.get("sl"),
                 tp1=signal.get("tp1"),
@@ -555,13 +700,18 @@ async def execute_signal(signal: dict) -> dict:
             )
             logger.info(
                 f"Trade placed: {signal['action']} {broker_symbol} TP{i} "
-                f"#{result['ticket']} comment='{trade_comment}' "
-                f"channel={signal.get('channel_id','?')} msg={signal.get('telegram_message_id','?')}"
+                f"#{result['ticket']} comment='{trade_comment}'"
             )
         else:
-            logger.error(f"Trade failed TP{i}: {result.get('error')}")
+            last_error = result.get("error", "unknown error")
+            logger.error(f"Trade failed TP{i}: {last_error}")
 
-    return {"success": placed > 0, "trades": placed, "broker_symbol": broker_symbol}
+    return {
+        "success": placed > 0,
+        "trades": placed,
+        "broker_symbol": broker_symbol,
+        "error": last_error if placed == 0 else "",
+    }
 
 def _handle_close(signal: dict, channel: Optional[dict]) -> dict:
     broker_symbol = _resolve_symbol(signal.get("symbol", ""), channel)
@@ -679,7 +829,7 @@ async def on_message(raw_text: str, parsed, channel_info: dict):
             })
         else:
             status = "executed" if result.get("success") else "failed"
-            update_signal_status(signal["id"], status)
+            update_signal_status(signal["id"], status, result.get("error", ""))
             await ws_mgr.broadcast("signal_executed", {"id": signal["id"], **result})
 
 # ── Telegram startup ───────────────────────────────────────────────────────────
@@ -719,6 +869,11 @@ async def lifespan(app: FastAPI):
     if _signal_registry:
         logger.info(f"Loaded signal registry: {len(_signal_registry)} trade entries")
 
+    # Load persisted runner positions
+    _load_runners()
+    if _runner_positions:
+        logger.info(f"Loaded {len(_runner_positions)} runner position(s) from disk")
+
     s = load_settings()
     mt5 = s.get("mt5", {})
     if mt5.get("login") and mt5.get("password") and mt5.get("server"):
@@ -729,11 +884,23 @@ async def lifespan(app: FastAPI):
     # Preload comment cache from any positions already open in MT5
     # (survives backend restart — TP tracking continues for existing trades)
     if mt5_service.connected:
+        live_tickets = set()
         for pos in mt5_service.get_open_positions():
             _ticket_comments[pos["ticket"]] = pos.get("comment", "")
             _prev_tickets.add(pos["ticket"])
+            live_tickets.add(pos["ticket"])
         if _prev_tickets:
             logger.info(f"Preloaded {len(_prev_tickets)} open positions into comment cache")
+
+        # Remove stale runner entries that are no longer open in MT5
+        stale_runners = [t for t in list(_runner_positions) if t not in live_tickets]
+        for t in stale_runners:
+            logger.info(f"Removing stale runner #{t} (not in live MT5 positions)")
+            del _runner_positions[t]
+        if stale_runners:
+            _save_runners()
+        if _runner_positions:
+            logger.info(f"Active runner(s) after validation: {list(_runner_positions.keys())}")
 
     asyncio.create_task(_start_telegram())
     asyncio.create_task(_sync_loop())
@@ -845,6 +1012,7 @@ class ChannelBody(BaseModel):
     is_active: bool = True
     lot_size: float = 0.01
     trailing_sl: bool = False
+    trailing_sl_version: str = "new"   # "new" or "old"
     use_tp1_only: bool = False
     max_tps: int = 5
     default_sl_pips: float = 0   # fallback SL pips when signal has no numeric SL
